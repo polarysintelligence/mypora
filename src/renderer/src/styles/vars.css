@@ -1,0 +1,152 @@
+/*
+ * Theme variables and their defaults. Themes override any of these on :root; the editor (editor.css),
+ * exported documents (content.css) and the app chrome (app.css) are all styled through them.
+ */
+:root {
+  color-scheme: light;
+
+  /* Document */
+  --bg: #ffffff;
+  --fg: #1f2328;
+  --fg-muted: #59636e;
+  --fg-faint: #9198a1;
+  --accent: #0969da;
+  --link: #0969da;
+  --caret: var(--accent);
+  --selection: rgba(84, 153, 255, 0.28);
+  --selection-inactive: rgba(130, 140, 160, 0.22);
+  --border: #d1d9e0;
+  --border-muted: #d1d9e0b3;
+
+  --font-body: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji';
+  --font-heading: var(--font-body);
+  --font-mono: ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace;
+  --font-size: 16px;
+  --line-height: 1.7;
+  --content-width: 860px;
+  --paragraph-spacing: 0.9em;
+
+  --heading-color: var(--fg);
+  --heading-weight: 600;
+  --heading-line-height: 1.3;
+  --h1-size: 2em;
+  --h2-size: 1.5em;
+  --h3-size: 1.25em;
+  --h4-size: 1em;
+  --h5-size: 0.875em;
+  --h6-size: 0.85em;
+  --h1-border: 1px solid var(--border-muted);
+  --h2-border: 1px solid var(--border-muted);
+  --h6-color: var(--fg-muted);
+
+  --strong-weight: 600;
+  --em-color: inherit;
+  --strong-color: inherit;
+  --mark-bg: #fff8c5;
+  --mark-fg: inherit;
+  --del-color: var(--fg-muted);
+
+  --quote-border: #d1d9e0;
+  --quote-fg: var(--fg-muted);
+  --quote-bg: transparent;
+
+  --code-bg: #f6f8fa;
+  --code-fg: var(--fg);
+  --code-border: transparent;
+  --code-radius: 6px;
+  --code-size: 0.875em;
+  --inline-code-bg: rgba(129, 139, 152, 0.14);
+  --inline-code-fg: inherit;
+  --kbd-bg: #f6f8fa;
+  --kbd-border: #d1d9e0;
+
+  --table-border: #d1d9e0;
+  --table-header-bg: #f6f8fa;
+  --table-stripe-bg: #f6f8fa;
+  --hr-color: #d1d9e0;
+  --list-marker: var(--fg-muted);
+  --task-checked-fg: var(--fg-muted);
+  --footnote-fg: var(--fg-muted);
+  --toc-fg: var(--link);
+  --syntax-mark: #9198a1;
+
+  --callout-note: #0969da;
+  --callout-tip: #1a7f37;
+  --callout-important: #8250df;
+  --callout-warning: #9a6700;
+  --callout-caution: #cf222e;
+  --callout-bg-alpha: 7%;
+
+  /* Code highlighting (tok-* classes) */
+  --tok-keyword: #cf222e;
+  --tok-atom: #0550ae;
+  --tok-number: #0550ae;
+  --tok-string: #0a3069;
+  --tok-string2: #116329;
+  --tok-comment: #59636e;
+  --tok-meta: #8250df;
+  --tok-variable: #1f2328;
+  --tok-variable2: #953800;
+  --tok-definition: #8250df;
+  --tok-property: #0550ae;
+  --tok-type: #953800;
+  --tok-class: #953800;
+  --tok-namespace: #953800;
+  --tok-macro: #8250df;
+  --tok-operator: #cf222e;
+  --tok-punctuation: #1f2328;
+  --tok-tag: #116329;
+  --tok-attribute: #0550ae;
+  --tok-label: #0550ae;
+  --tok-invalid: #82071e;
+  --tok-inserted: #116329;
+  --tok-inserted-bg: #dafbe1;
+  --tok-deleted: #82071e;
+  --tok-deleted-bg: #ffebe9;
+  --tok-heading: #0550ae;
+  --tok-link: #0a3069;
+  --tok-url: #0969da;
+
+  /* App chrome */
+  --ui-font: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+  --ui-bg: #f6f8fa;
+  --ui-fg: #1f2328;
+  --ui-muted: #59636e;
+  --ui-border: #d1d9e0;
+  --ui-hover: rgba(129, 139, 152, 0.14);
+  --ui-active: rgba(9, 105, 218, 0.12);
+  --ui-active-fg: #0969da;
+  --ui-input-bg: #ffffff;
+  --ui-popup-bg: #ffffff;
+  --ui-shadow: 0 8px 28px rgba(31, 35, 40, 0.18), 0 1px 3px rgba(31, 35, 40, 0.08);
+  --ui-danger: #cf222e;
+  --scrollbar: rgba(31, 35, 40, 0.22);
+  --scrollbar-hover: rgba(31, 35, 40, 0.38);
+  --search-match: rgba(255, 198, 0, 0.4);
+  --search-match-selected: rgba(255, 140, 0, 0.55);
+  --focus-dim: 0.28;
+}
+
+/* Icons (used as CSS masks so they take the current text color) */
+:root {
+  --icon-note: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath fill-rule='evenodd' d='M8 1a7 7 0 1 1 0 14A7 7 0 0 1 8 1zm0 1.5a5.5 5.5 0 1 0 0 11 5.5 5.5 0 0 0 0-11zM7.25 7h1.5v4.25h-1.5zM8 4.1a.95.95 0 1 1 0 1.9.95.95 0 0 1 0-1.9z'/%3E%3C/svg%3E");
+  --icon-tip: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath fill-rule='evenodd' d='M8 1a5 5 0 0 1 3.1 8.93c-.37.29-.6.72-.6 1.19V12h-5v-.88c0-.47-.23-.9-.6-1.19A5 5 0 0 1 8 1zM5.75 13.25h4.5v.75a1 1 0 0 1-1 1h-2.5a1 1 0 0 1-1-1z'/%3E%3C/svg%3E");
+  --icon-important: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath fill-rule='evenodd' d='M2.75 1.5h10.5c.69 0 1.25.56 1.25 1.25v7.5c0 .69-.56 1.25-1.25 1.25H8.5l-3.2 2.9c-.32.29-.8.06-.8-.37V11.5H2.75c-.69 0-1.25-.56-1.25-1.25v-7.5c0-.69.56-1.25 1.25-1.25zM7.25 3.75h1.5v4h-1.5zm0 5h1.5v1.5h-1.5z'/%3E%3C/svg%3E");
+  --icon-warning: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath fill-rule='evenodd' d='M7.13 1.5a1 1 0 0 1 1.74 0l6.5 11.5a1 1 0 0 1-.87 1.5H1.5a1 1 0 0 1-.87-1.5zM7.25 5.5h1.5v4h-1.5zm0 5.25h1.5v1.5h-1.5z'/%3E%3C/svg%3E");
+  --icon-caution: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath fill-rule='evenodd' d='M5.1 1h5.8L15 5.1v5.8L10.9 15H5.1L1 10.9V5.1zM7.25 4h1.5v5h-1.5zm0 6.25h1.5v1.5h-1.5z'/%3E%3C/svg%3E");
+  --icon-quote: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath fill-rule='evenodd' d='M3 3.5h4v4.25C7 10.8 5.6 12.4 3.3 13l-.55-1.3C4.2 11.2 4.9 10.3 5 9H3zm6 0h4v4.25c0 3.05-1.4 4.65-3.7 5.25l-.55-1.3c1.45-.5 2.15-1.4 2.25-2.7H9z'/%3E%3C/svg%3E");
+  --icon-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath fill-rule='evenodd' d='M2.5 2h11A1.5 1.5 0 0 1 15 3.5v9a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 1 12.5v-9A1.5 1.5 0 0 1 2.5 2zm0 1.5v9h11v-9zM4 11l2.75-3.5 2 2.5 1.5-1.75L12 11zM10.5 4.5a1.25 1.25 0 1 1 0 2.5 1.25 1.25 0 0 1 0-2.5z'/%3E%3C/svg%3E");
+  --icon-check: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3.5 8.5l3 3 6-7' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  --icon-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M6 3.5 10.5 8 6 12.5' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  --icon-folder: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M1.5 3.25c0-.69.56-1.25 1.25-1.25h3.6c.36 0 .7.15.93.42L8.4 3.75h4.85c.69 0 1.25.56 1.25 1.25v7.75c0 .69-.56 1.25-1.25 1.25H2.75c-.69 0-1.25-.56-1.25-1.25z'/%3E%3C/svg%3E");
+  --icon-file: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath fill-rule='evenodd' d='M3.75 1h5.5L13 4.75v9.5c0 .41-.34.75-.75.75h-8.5a.75.75 0 0 1-.75-.75V1.75c0-.41.34-.75.75-.75zm.75 1.5v11h7V5.5H8.5v-3zM5.75 8h4.5v1.25h-4.5zm0 2.5h4.5v1.25h-4.5z'/%3E%3C/svg%3E");
+  --icon-files: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath fill-rule='evenodd' d='M4.75 1h5L13.5 4.75V12c0 .41-.34.75-.75.75H4.75A.75.75 0 0 1 4 12V1.75c0-.41.34-.75.75-.75zm.75 1.5v8.75h6.5V5.5H9v-3zM1.5 4.5H3v9.75h7.5v1.25H2.25a.75.75 0 0 1-.75-.75z'/%3E%3C/svg%3E");
+  --icon-outline: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath fill-rule='evenodd' d='M1.5 3h1.75v1.75H1.5zm3.25.1h9.75v1.5H4.75zM3 7.13h1.75v1.75H3zm3.25.1h8.25v1.5H6.25zM3 11.25h1.75V13H3zm3.25.1h8.25v1.5H6.25z'/%3E%3C/svg%3E");
+  --icon-plus: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M8 2.75v10.5M2.75 8h10.5' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round'/%3E%3C/svg%3E");
+  --icon-more: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath fill-rule='evenodd' d='M3.25 6.75a1.25 1.25 0 1 1 0 2.5 1.25 1.25 0 0 1 0-2.5zm4.75 0a1.25 1.25 0 1 1 0 2.5 1.25 1.25 0 0 1 0-2.5zm4.75 0a1.25 1.25 0 1 1 0 2.5 1.25 1.25 0 0 1 0-2.5z'/%3E%3C/svg%3E");
+  --icon-source: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M5.5 4 1.75 8l3.75 4m5-8 3.75 4-3.75 4' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  --icon-sidebar: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath fill-rule='evenodd' d='M2.25 2h11.5c.69 0 1.25.56 1.25 1.25v9.5c0 .69-.56 1.25-1.25 1.25H2.25C1.56 14 1 13.44 1 12.75v-9.5C1 2.56 1.56 2 2.25 2zm.25 1.5v9h3v-9zm4.5 0v9h6.5v-9z'/%3E%3C/svg%3E");
+  --icon-close: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4 4l8 8M12 4l-8 8' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round'/%3E%3C/svg%3E");
+  --icon-refresh: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M13 8a5 5 0 1 1-1.46-3.54M13 2.5v3h-3' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  --icon-search: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M7 2.5a4.5 4.5 0 1 1 0 9 4.5 4.5 0 0 1 0-9zM10.4 10.4 14 14' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round'/%3E%3C/svg%3E");
+}

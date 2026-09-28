@@ -1,0 +1,43 @@
+/* Academic — paper-like typesetting with serif type and centered title. */
+:root {
+  --bg: #ffffff;
+  --fg: #111111;
+  --fg-muted: #555555;
+  --fg-faint: #9a9a9a;
+  --accent: #1f4e8c;
+  --link: #1f4e8c;
+  --border: #d6d6d6;
+  --border-muted: #e2e2e2;
+
+  --font-body: Charter, 'Bitstream Charter', 'Sitka Text', Cambria, 'Times New Roman', serif;
+  --font-heading: var(--font-body);
+  --line-height: 1.6;
+  --paragraph-spacing: 0.8em;
+  --heading-weight: 700;
+  --heading-line-height: 1.25;
+  --h1-size: 1.9em;
+  --h2-size: 1.4em;
+  --h3-size: 1.18em;
+  --h1-border: none;
+  --h2-border: none;
+  --strong-weight: 700;
+
+  --quote-border: #c8c8c8;
+  --quote-fg: #444444;
+  --code-bg: #f7f7f7;
+  --code-border: #e6e6e6;
+  --code-radius: 3px;
+  --inline-code-bg: #f1f1f1;
+  --table-border: #333333;
+  --table-header-bg: transparent;
+  --table-stripe-bg: transparent;
+  --hr-color: #cfcfcf;
+  --list-marker: #333333;
+
+  --ui-bg: #f7f7f7;
+  --ui-border: #e0e0e0;
+}
+.markdown-body h1,
+.cm-editor .cm-line.mp-h1 {
+  text-align: center;
+}

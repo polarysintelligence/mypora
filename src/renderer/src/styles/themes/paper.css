@@ -1,0 +1,67 @@
+/* Paper — warm, bookish reading theme. */
+:root {
+  --bg: #fbf9f4;
+  --fg: #33312c;
+  --fg-muted: #6f6a60;
+  --fg-faint: #a39d91;
+  --accent: #b4532a;
+  --link: #a8481f;
+  --selection: rgba(214, 150, 90, 0.3);
+  --border: #e3ddd0;
+  --border-muted: #e8e2d6;
+
+  --font-body: 'Iowan Old Style', 'Palatino Linotype', Palatino, 'Book Antiqua', Georgia, serif;
+  --font-heading: 'Avenir Next', 'Segoe UI', 'Helvetica Neue', Arial, sans-serif;
+  --line-height: 1.75;
+  --heading-color: #2a2824;
+  --heading-weight: 600;
+  --h1-border: none;
+  --h2-border: none;
+  --h1-size: 2.1em;
+  --h2-size: 1.55em;
+  --strong-weight: 700;
+  --mark-bg: #f8e7a4;
+
+  --quote-border: #d9cdb6;
+  --quote-fg: #6a6458;
+  --code-bg: #f3efe5;
+  --code-border: #e6dfd0;
+  --inline-code-bg: #efe9dc;
+  --inline-code-fg: #8a3b1c;
+  --kbd-bg: #f5f1e8;
+  --kbd-border: #dcd3c1;
+  --table-border: #e0d8c8;
+  --table-header-bg: #f3eee3;
+  --table-stripe-bg: #f7f3ea;
+  --hr-color: #e0d8c8;
+  --list-marker: #b4532a;
+  --syntax-mark: #b3aa98;
+
+  --tok-keyword: #a63d2f;
+  --tok-string: #5a7a2b;
+  --tok-string2: #3f7a57;
+  --tok-number: #9a5b13;
+  --tok-atom: #9a5b13;
+  --tok-comment: #9b9384;
+  --tok-definition: #2f5d8a;
+  --tok-property: #2f5d8a;
+  --tok-type: #8a5a13;
+  --tok-class: #8a5a13;
+  --tok-meta: #7a4f8a;
+  --tok-operator: #a63d2f;
+  --tok-tag: #3f7a57;
+  --tok-attribute: #9a5b13;
+  --tok-heading: #a8481f;
+  --tok-link: #2f5d8a;
+  --tok-url: #a8481f;
+
+  --ui-bg: #f3f0e8;
+  --ui-fg: #33312c;
+  --ui-muted: #7a7468;
+  --ui-border: #e2dccf;
+  --ui-hover: rgba(120, 100, 70, 0.1);
+  --ui-active: rgba(180, 83, 42, 0.12);
+  --ui-active-fg: #a8481f;
+  --ui-input-bg: #fffdf8;
+  --ui-popup-bg: #fffdf8;
+}

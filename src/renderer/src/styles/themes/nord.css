@@ -1,0 +1,91 @@
+/* Nord — arctic, north-bluish dark theme. @dark */
+:root {
+  color-scheme: dark;
+  --bg: #2e3440;
+  --fg: #d8dee9;
+  --fg-muted: #a1aabb;
+  --fg-faint: #6e7a91;
+  --accent: #88c0d0;
+  --link: #88c0d0;
+  --caret: #88c0d0;
+  --selection: rgba(136, 192, 208, 0.28);
+  --selection-inactive: rgba(136, 150, 180, 0.2);
+  --border: #434c5e;
+  --border-muted: #3b4252;
+
+  --heading-color: #eceff4;
+  --h6-color: #a1aabb;
+  --strong-color: #eceff4;
+  --mark-bg: rgba(235, 203, 139, 0.3);
+  --mark-fg: #eceff4;
+  --del-color: #8a94a8;
+
+  --quote-border: #4c566a;
+  --quote-fg: #aeb6c6;
+  --code-bg: #3b4252;
+  --code-fg: #d8dee9;
+  --inline-code-bg: #3b4252;
+  --inline-code-fg: #8fbcbb;
+  --kbd-bg: #3b4252;
+  --kbd-border: #4c566a;
+  --table-border: #4c566a;
+  --table-header-bg: #3b4252;
+  --table-stripe-bg: #323846;
+  --hr-color: #4c566a;
+  --list-marker: #81a1c1;
+  --task-checked-fg: #8a94a8;
+  --syntax-mark: #6e7a91;
+
+  --callout-note: #81a1c1;
+  --callout-tip: #a3be8c;
+  --callout-important: #b48ead;
+  --callout-warning: #ebcb8b;
+  --callout-caution: #bf616a;
+  --callout-bg-alpha: 12%;
+
+  --tok-keyword: #81a1c1;
+  --tok-atom: #b48ead;
+  --tok-number: #b48ead;
+  --tok-string: #a3be8c;
+  --tok-string2: #ebcb8b;
+  --tok-comment: #6e7a91;
+  --tok-meta: #5e81ac;
+  --tok-variable: #d8dee9;
+  --tok-variable2: #d8dee9;
+  --tok-definition: #88c0d0;
+  --tok-property: #8fbcbb;
+  --tok-type: #8fbcbb;
+  --tok-class: #8fbcbb;
+  --tok-namespace: #8fbcbb;
+  --tok-macro: #88c0d0;
+  --tok-operator: #81a1c1;
+  --tok-punctuation: #aeb6c6;
+  --tok-tag: #81a1c1;
+  --tok-attribute: #8fbcbb;
+  --tok-label: #88c0d0;
+  --tok-invalid: #bf616a;
+  --tok-inserted: #a3be8c;
+  --tok-inserted-bg: rgba(163, 190, 140, 0.14);
+  --tok-deleted: #bf616a;
+  --tok-deleted-bg: rgba(191, 97, 106, 0.16);
+  --tok-heading: #88c0d0;
+  --tok-link: #a3be8c;
+  --tok-url: #88c0d0;
+
+  --ui-bg: #292e39;
+  --ui-fg: #d8dee9;
+  --ui-muted: #9aa3b5;
+  --ui-border: #3b4252;
+  --ui-hover: rgba(216, 222, 233, 0.07);
+  --ui-active: rgba(136, 192, 208, 0.16);
+  --ui-active-fg: #88c0d0;
+  --ui-input-bg: #262b35;
+  --ui-popup-bg: #3b4252;
+  --ui-shadow: 0 10px 30px rgba(0, 0, 0, 0.45), 0 1px 3px rgba(0, 0, 0, 0.35);
+  --ui-danger: #d08770;
+  --scrollbar: rgba(216, 222, 233, 0.18);
+  --scrollbar-hover: rgba(216, 222, 233, 0.32);
+  --search-match: rgba(235, 203, 139, 0.3);
+  --search-match-selected: rgba(208, 135, 112, 0.5);
+  --focus-dim: 0.28;
+}
