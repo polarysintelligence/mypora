@@ -1,3 +1,5 @@
+import { EditorView } from '@codemirror/view'
+import { t } from '@shared/i18n'
 import { h } from './dom'
 
 /*
@@ -39,7 +41,11 @@ export function showModal(content: HTMLElement[], opts: { className?: string; la
     document.removeEventListener('keydown', onKey, true)
     setTimeout(() => backdrop.remove(), 120)
     opts.onClose?.()
-    if (previous && document.contains(previous)) previous.focus()
+    if (!previous || !document.contains(previous)) return
+    // The editor puts its own cursor back; focusing the element alone could move it.
+    const editor = EditorView.findFromDOM(previous)
+    if (editor) editor.focus()
+    else previous.focus()
   }
   const onKey = (e: KeyboardEvent): void => {
     if (e.key === 'Escape' && opts.dismissable !== false) {
@@ -91,8 +97,8 @@ export function promptText(opts: PromptOptions): Promise<string | null> {
     const input = h('input', { class: 'ui-input', attrs: { type: 'text', spellcheck: 'false', placeholder: opts.placeholder ?? '' } })
     input.value = opts.value ?? ''
     const error = h('div', { class: 'ui-field-error' })
-    const ok = h('button', { class: 'btn primary', text: opts.okLabel ?? 'OK', attrs: { type: 'submit' } })
-    const cancel = h('button', { class: 'btn', text: 'Cancel', attrs: { type: 'button' }, on: { click: () => modal.close() } })
+    const ok = h('button', { class: 'btn primary', text: opts.okLabel ?? t('OK'), attrs: { type: 'submit' } })
+    const cancel = h('button', { class: 'btn', text: t('Cancel'), attrs: { type: 'button' }, on: { click: () => modal.close() } })
     const form = h('form', { class: 'ui-form' }, [
       h('h2', { class: 'ui-dialog-title', text: opts.title }),
       opts.message ? h('p', { class: 'ui-dialog-message', text: opts.message }) : null,
@@ -103,7 +109,7 @@ export function promptText(opts: PromptOptions): Promise<string | null> {
     form.addEventListener('submit', (e) => {
       e.preventDefault()
       const value = input.value.trim()
-      const problem = !value ? 'Please enter a name.' : (opts.validate?.(value) ?? null)
+      const problem = !value ? t('Please enter a name.') : (opts.validate?.(value) ?? null)
       if (problem) {
         error.textContent = problem
         input.focus()
@@ -123,6 +129,56 @@ export function promptText(opts: PromptOptions): Promise<string | null> {
   })
 }
 
+export interface LinkFields {
+  text: string
+  url: string
+}
+
+/** Asks for a link's text and address. Resolves to 'remove' to turn an existing link back into text. */
+export function promptLink(initial: LinkFields, existing: boolean): Promise<LinkFields | 'remove' | null> {
+  return new Promise((resolve) => {
+    let result: LinkFields | 'remove' | null = null
+    const text = h('input', { class: 'ui-input', attrs: { type: 'text', name: 'text' } })
+    text.value = initial.text
+    const url = h('input', { class: 'ui-input', attrs: { type: 'text', name: 'url', spellcheck: 'false', placeholder: 'https://' } })
+    url.value = initial.url
+    const error = h('div', { class: 'ui-field-error' })
+    const title = existing ? t('Edit Link') : t('Insert Link')
+    const remove = (): void => {
+      result = 'remove'
+      modal.close()
+    }
+    const form = h('form', { class: 'ui-form ui-link-form' }, [
+      h('h2', { class: 'ui-dialog-title', text: title }),
+      h('label', {}, [h('span', { text: t('Text to show') }), text]),
+      h('label', {}, [h('span', { text: t('Web address') }), url]),
+      error,
+      h('div', { class: 'ui-dialog-buttons' }, [
+        existing ? h('button', { class: 'btn ui-link-remove', text: t('Remove Link'), attrs: { type: 'button' }, on: { click: remove } }) : null,
+        h('button', { class: 'btn', text: t('Cancel'), attrs: { type: 'button' }, on: { click: () => modal.close() } }),
+        h('button', { class: 'btn primary', text: existing ? t('Save') : t('Insert'), attrs: { type: 'submit' } })
+      ])
+    ])
+    form.addEventListener('submit', (e) => {
+      e.preventDefault()
+      if (!url.value.trim()) {
+        error.textContent = t('Please enter an address.')
+        url.focus()
+        return
+      }
+      result = { text: text.value.trim(), url: url.value.trim() }
+      modal.close()
+    })
+    url.addEventListener('input', () => (error.textContent = ''))
+    const modal = showModal([form], { className: 'ui-prompt', label: title, onClose: () => resolve(result) })
+    requestAnimationFrame(() => {
+      const first = initial.text ? url : text
+      first.focus()
+      first.select()
+    })
+  })
+}
+
 /** Grid picker for a new table's size (like Typora's insert-table dialog). */
 export function pickTableSize(): Promise<{ cols: number; rows: number } | null> {
   const MAX_C = 10
@@ -133,7 +189,7 @@ export function pickTableSize(): Promise<{ cols: number; rows: number } | null> 
     let rows = 3
     const colsInput = h('input', { class: 'ui-input ui-input-num', attrs: { type: 'number', min: 1, max: 30, value: cols } })
     const rowsInput = h('input', { class: 'ui-input ui-input-num', attrs: { type: 'number', min: 1, max: 201, value: rows } })
-    const grid = h('div', { class: 'ui-table-grid', attrs: { role: 'grid', 'aria-label': 'Table size' } })
+    const grid = h('div', { class: 'ui-table-grid', attrs: { role: 'grid', 'aria-label': t('Table size') } })
     const cells: HTMLElement[] = []
     const paint = (): void => {
       cells.forEach((cell, i) => {
@@ -179,16 +235,16 @@ export function pickTableSize(): Promise<{ cols: number; rows: number } | null> 
       modal.close()
     }
     const form = h('form', { class: 'ui-form' }, [
-      h('h2', { class: 'ui-dialog-title', text: 'Insert Table' }),
+      h('h2', { class: 'ui-dialog-title', text: t('Insert Table') }),
       grid,
       h('div', { class: 'ui-table-size' }, [
-        h('label', {}, [h('span', { text: 'Columns' }), colsInput]),
-        h('label', {}, [h('span', { text: 'Rows' }), rowsInput]),
-        h('span', { class: 'ui-hint', text: 'Rows include the header row.' })
+        h('label', {}, [h('span', { text: t('Columns') }), colsInput]),
+        h('label', {}, [h('span', { text: t('Rows') }), rowsInput]),
+        h('span', { class: 'ui-hint', text: t('Rows include the header row.') })
       ]),
       h('div', { class: 'ui-dialog-buttons' }, [
-        h('button', { class: 'btn', text: 'Cancel', attrs: { type: 'button' }, on: { click: () => modal.close() } }),
-        h('button', { class: 'btn primary', text: 'Insert', attrs: { type: 'submit', autofocus: true } })
+        h('button', { class: 'btn', text: t('Cancel'), attrs: { type: 'button' }, on: { click: () => modal.close() } }),
+        h('button', { class: 'btn primary', text: t('Insert'), attrs: { type: 'submit', autofocus: true } })
       ])
     ])
     form.addEventListener('submit', (e) => {
@@ -196,7 +252,7 @@ export function pickTableSize(): Promise<{ cols: number; rows: number } | null> 
       submit()
     })
     paint()
-    const modal = showModal([form], { className: 'ui-table-dialog', label: 'Insert Table', onClose: () => resolve(result) })
+    const modal = showModal([form], { className: 'ui-table-dialog', label: t('Insert Table'), onClose: () => resolve(result) })
   })
 }
 
@@ -205,13 +261,21 @@ export function pickTableSize(): Promise<{ cols: number; rows: number } | null> 
 
 export type ToastKind = 'info' | 'success' | 'error'
 
-export function toast(message: string, kind: ToastKind = 'info', timeout = kind === 'error' ? 6000 : 2600): void {
+export interface ToastAction {
+  label: string
+  run: () => void
+}
+
+export function toast(message: string, kind: ToastKind = 'info', actions: ToastAction[] = [], timeout = kind === 'error' ? 6000 : actions.length ? 10_000 : 2600): void {
   let stack = document.getElementById('ui-toasts')
   if (!stack) {
     stack = h('div', { attrs: { id: 'ui-toasts', 'aria-live': 'polite' } })
     document.body.appendChild(stack)
   }
-  const el = h('div', { class: `ui-toast ui-toast-${kind}`, attrs: { role: kind === 'error' ? 'alert' : 'status' } }, [h('span', { text: message })])
+  const el = h('div', { class: `ui-toast ui-toast-${kind}`, attrs: { role: kind === 'error' ? 'alert' : 'status' } }, [
+    h('span', { text: message }),
+    ...actions.map((a) => h('button', { class: 'btn btn-small', text: a.label, attrs: { type: 'button' }, on: { click: () => a.run() } }))
+  ])
   const dismiss = (): void => {
     el.classList.add('ui-closing')
     setTimeout(() => el.remove(), 180)

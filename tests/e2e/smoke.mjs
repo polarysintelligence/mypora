@@ -28,10 +28,14 @@ const userData = join(tmp, 'profile')
 const workspace = join(tmp, 'workspace')
 mkdirSync(join(workspace, 'notes'), { recursive: true })
 const docPath = join(workspace, 'Reference.md')
-copyFileSync(join(root, 'resources', 'Markdown Reference.md'), docPath)
+copyFileSync(join(root, 'resources', 'en', 'reference.md'), docPath)
 writeFileSync(join(workspace, 'notes', 'todo.md'), '# Todo\n\n- [ ] Write more\n')
 writeFileSync(join(workspace, 'notes', 'ideas.markdown'), '# Ideas\n')
 writeFileSync(join(workspace, 'image.png'), Buffer.from('89504e470d0a1a0a', 'hex'))
+
+// The checks look for English text, whatever the system language is.
+mkdirSync(userData, { recursive: true })
+writeFileSync(join(userData, 'mypora-settings.json'), JSON.stringify({ settings: { language: 'en', welcomeShown: true } }))
 
 const results = []
 const pageErrors = []
@@ -384,6 +388,11 @@ await step('table picker dialog', async () => {
   await win.keyboard.type('Value', { delay: 5 })
   await win.waitForTimeout(200)
   await shot('22-table-editing')
+})
+
+// The reference has a PlantUML diagram: answer the permission question with "Export Without Sending".
+await app.evaluate(({ dialog }) => {
+  dialog.showMessageBox = async () => ({ response: 0, checkboxChecked: false })
 })
 
 await step('export HTML', async () => {

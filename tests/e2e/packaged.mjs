@@ -3,7 +3,7 @@
 //
 //   node tests/e2e/packaged.mjs [path/to/Mypora executable]
 import { _electron as electron } from 'playwright'
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -30,7 +30,11 @@ rmSync(shotsDir, { recursive: true, force: true })
 mkdirSync(shotsDir, { recursive: true })
 const tmp = mkdtempSync(join(tmpdir(), 'mypora-packaged-'))
 const docPath = join(tmp, 'Reference.md')
-copyFileSync(join(root, 'resources', 'Markdown Reference.md'), docPath)
+copyFileSync(join(root, 'resources', 'en', 'reference.md'), docPath)
+
+// The checks look for English text, whatever the system language is.
+mkdirSync(join(tmp, 'profile'), { recursive: true })
+writeFileSync(join(join(tmp, 'profile'), 'mypora-settings.json'), JSON.stringify({ settings: { language: 'en', welcomeShown: true } }))
 
 const results = []
 const errors = []
@@ -77,6 +81,8 @@ const sendCommand = (command) =>
 // Save dialogs are answered with a file of the requested type, so a slow export can't land in another step's file.
 const exportPaths = { html: join(tmp, 'export.html'), pdf: join(tmp, 'export.pdf') }
 await app.evaluate(({ dialog }, paths) => {
+  // The reference has a PlantUML diagram: answer the permission question with "Export Without Sending".
+  dialog.showMessageBox = async () => ({ response: 0, checkboxChecked: false })
   dialog.showSaveDialog = async (...args) => {
     const ext = args.find((a) => a?.filters)?.filters[0]?.extensions[0]
     return paths[ext] ? { canceled: false, filePath: paths[ext] } : { canceled: true, filePath: '' }
@@ -176,15 +182,7 @@ await step('export PDF', async () => {
 
 await step('Help › Markdown Reference opens from the package', async () => {
   await app.evaluate(({ Menu }) => {
-    const find = (items) => {
-      for (const item of items) {
-        if (item.label === 'Markdown Reference') return item
-        const sub = item.submenu && find(item.submenu.items)
-        if (sub) return sub
-      }
-      return null
-    }
-    find(Menu.getApplicationMenu().items).click()
+    Menu.getApplicationMenu().getMenuItemById('help:reference').click()
   })
   const start = Date.now()
   while (app.windows().length < 2 && Date.now() - start < 15_000) await new Promise((r) => setTimeout(r, 200))

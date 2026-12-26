@@ -492,6 +492,27 @@
   background: color-mix(in srgb, var(--ui-danger) 7%, transparent);
   border-radius: 6px;
 }
+.mp-permission {
+  padding: 14px 16px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--ui-bg);
+  color: var(--ui-fg);
+  font-family: var(--ui-font);
+  font-size: 13px;
+  line-height: 1.5;
+  text-align: left;
+}
+.mp-permission p {
+  margin: 4px 0 0;
+  color: var(--ui-muted);
+}
+.mp-permission-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
 .mp-render-error pre {
   margin: 4px 0 0;
   font-family: var(--font-mono);

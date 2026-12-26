@@ -1,3 +1,4 @@
+import { t } from '@shared/i18n'
 import { Compartment, EditorState, Prec, type Extension, type Text } from '@codemirror/state'
 import { EditorView, drawSelection, dropCursor, keymap, placeholder, rectangularSelection, type KeyBinding, type ViewUpdate } from '@codemirror/view'
 import { defaultKeymap, history, historyKeymap } from '@codemirror/commands'
@@ -73,7 +74,7 @@ function modeExtension(source: boolean): Extension {
 }
 
 function spellExtension(on: boolean): Extension {
-  return EditorView.contentAttributes.of({ spellcheck: on ? 'true' : 'false', autocorrect: 'off', autocapitalize: 'off', 'aria-label': 'Document' })
+  return EditorView.contentAttributes.of({ spellcheck: on ? 'true' : 'false', autocorrect: 'off', autocapitalize: 'off', 'aria-label': t('Document') })
 }
 
 /** With Markdown auto-pairing, `*`, `_` and `` ` `` only pair mid-line after whitespace/punctuation (not for list markers or fences). */
@@ -87,6 +88,28 @@ const markdownPairGuard = EditorView.inputHandler.of((view, from, to, text) => {
   view.dispatch({ changes: { from, insert: text }, selection: { anchor: from + 1 }, userEvent: 'input.type' })
   return true
 })
+
+const SEARCH_PHRASES = [
+  'Find',
+  'Replace',
+  'next',
+  'previous',
+  'all',
+  'match case',
+  'regexp',
+  'by word',
+  'replace',
+  'replace all',
+  'close',
+  'current match',
+  'on line',
+  'replaced match on line $',
+  'replaced $ matches'
+]
+
+function languageExtension(): Extension {
+  return [placeholder(t('Start writing…')), EditorState.phrases.of(Object.fromEntries(SEARCH_PHRASES.map((p) => [p, t(p)])))]
+}
 
 function pairsExtension(brackets: boolean, md: boolean): Extension {
   if (!brackets && !md) return []
@@ -109,6 +132,7 @@ export class MyporaEditor {
   private readonly pairs = new Compartment()
   private readonly focus = new Compartment()
   private readonly typewriter = new Compartment()
+  private readonly language = new Compartment()
 
   constructor(
     parent: HTMLElement,
@@ -143,7 +167,7 @@ export class MyporaEditor {
       }),
       syntaxHighlighting(classHighlighter),
       syntaxHighlighting(extraHighlighter),
-      placeholder('Start writing…'),
+      this.language.of(languageExtension()),
       search({ top: true }),
       livePreviewBase(),
       clipboard(),
@@ -181,6 +205,17 @@ export class MyporaEditor {
     this.view.scrollDOM.scrollTop = 0
   }
 
+  /** Puts the cursor on the first empty line, so a guide opens fully formatted (no syntax shown around the cursor). */
+  startAtBlankLine(): void {
+    const { doc } = this.view.state
+    for (let i = 2; i <= Math.min(doc.lines, 50); i++) {
+      const line = doc.line(i)
+      if (line.length) continue
+      this.view.dispatch({ selection: { anchor: line.from } })
+      return
+    }
+  }
+
   /** Replaces the text in place, keeping the cursor and scroll position where possible (external changes). */
   replaceText(text: string): void {
     const cur = this.view.state.doc.toString()
@@ -200,7 +235,7 @@ export class MyporaEditor {
   setContext(context: DocContext): void {
     const prev = this.context
     this.context = context
-    if (prev.docPath === context.docPath && prev.dark === context.dark && prev.plantumlServer === context.plantumlServer && prev.enableRemote === context.enableRemote) return
+    if (prev.docPath === context.docPath && prev.dark === context.dark && prev.plantumlServer === context.plantumlServer && prev.remote === context.remote) return
     this.view.dispatch({ effects: setDocContext.of(context) })
   }
 
@@ -239,6 +274,14 @@ export class MyporaEditor {
       if (next.typewriterMode) effects.push(EditorView.scrollIntoView(this.view.state.selection.main.head, { y: 'center' }))
     }
     if (effects.length) this.view.dispatch({ effects })
+  }
+
+  /** Redraws everything after the interface language changed (text, undo history and cursor stay). */
+  relocalize(): void {
+    this.view.dispatch({ effects: [this.language.reconfigure(languageExtension()), this.spell.reconfigure(spellExtension(this.config.spellcheck))] })
+    const scroll = this.view.scrollSnapshot()
+    this.view.setState(this.view.state)
+    this.view.dispatch({ effects: scroll })
   }
 
   runCommand(command: MenuCommand): boolean {

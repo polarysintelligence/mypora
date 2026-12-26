@@ -1,3 +1,4 @@
+import { t } from '@shared/i18n'
 import { EditorSelection, EditorState, Prec, StateField, type Extension, type Line, type Range } from '@codemirror/state'
 import { Decoration, type DecorationSet, EditorView, ViewPlugin, type ViewUpdate, WidgetType, keymap, showTooltip, type Tooltip } from '@codemirror/view'
 import { syntaxTree } from '@codemirror/language'
@@ -915,23 +916,23 @@ function icon(name: string): SVGSVGElement {
   return svg
 }
 
-type ToolbarItem = [icon: string, title: string, run: (view: EditorView) => boolean] | null
+type ToolbarItem = [icon: string, title: () => string, run: (view: EditorView) => boolean] | null
 
 const TOOLBAR: ToolbarItem[] = [
-  ['alignLeft', 'Align column left', tableAlign('left')],
-  ['alignCenter', 'Align column center', tableAlign('center')],
-  ['alignRight', 'Align column right', tableAlign('right')],
+  ['alignLeft', () => t('Align column left'), tableAlign('left')],
+  ['alignCenter', () => t('Align column center'), tableAlign('center')],
+  ['alignRight', () => t('Align column right'), tableAlign('right')],
   null,
-  ['rowAbove', 'Insert row above', tableInsertRowAbove],
-  ['rowBelow', 'Insert row below', tableInsertRowBelow],
-  ['colLeft', 'Insert column left', tableInsertColLeft],
-  ['colRight', 'Insert column right', tableInsertColRight],
+  ['rowAbove', () => t('Insert row above'), tableInsertRowAbove],
+  ['rowBelow', () => t('Insert row below'), tableInsertRowBelow],
+  ['colLeft', () => t('Insert column left'), tableInsertColLeft],
+  ['colRight', () => t('Insert column right'), tableInsertColRight],
   null,
-  ['deleteRow', 'Delete row', tableDeleteRow],
-  ['deleteCol', 'Delete column', tableDeleteCol],
+  ['deleteRow', () => t('Delete row'), tableDeleteRow],
+  ['deleteCol', () => t('Delete column'), tableDeleteCol],
   null,
-  ['format', 'Tidy up table source', tableFormat],
-  ['trash', 'Delete table', tableDelete]
+  ['format', () => t('Tidy up table source'), tableFormat],
+  ['trash', () => t('Delete table'), tableDelete]
 ]
 
 function buildToolbar(view: EditorView): HTMLElement {
@@ -948,8 +949,8 @@ function buildToolbar(view: EditorView): HTMLElement {
     const b = document.createElement('button')
     b.type = 'button'
     b.className = 'mp-table-toolbar-btn'
-    b.title = title
-    b.setAttribute('aria-label', title)
+    b.title = title()
+    b.setAttribute('aria-label', title())
     b.appendChild(icon(name))
     b.addEventListener('mousedown', (e) => {
       e.preventDefault()

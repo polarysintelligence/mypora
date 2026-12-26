@@ -1,3 +1,4 @@
+import { t } from '@shared/i18n'
 import { EditorSelection, type EditorState, type Extension } from '@codemirror/state'
 import { EditorView } from '@codemirror/view'
 import { syntaxTree } from '@codemirror/language'
@@ -253,7 +254,7 @@ async function filesToMarkdown(view: EditorView, files: File[]): Promise<string[
         parts.push(`![${generic ? 'image' : stem(file.name)}](${res.markdownPath})`)
       }
     } catch (err) {
-      reportError(`Could not insert “${file.name || 'image'}”`, err)
+      reportError(t('Could not insert “{0}”', file.name || t('Image')), err)
     }
   }
   return parts

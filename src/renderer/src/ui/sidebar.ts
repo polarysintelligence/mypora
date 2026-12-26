@@ -1,6 +1,7 @@
 import type { DirEntry, Platform } from '@shared/types'
+import { t } from '@shared/i18n'
 import type { Heading } from '../editor/headings'
-import { basename, dirname, errorMessage, h, icon, iconButton, isInside } from './dom'
+import { basename, dirname, errorMessage, h, icon, iconButton, isInside, localized, setButtonTitle } from './dom'
 import { popupMenu, type MenuEntry } from './menu'
 import { promptText, toast } from './dialogs'
 
@@ -51,29 +52,33 @@ export class Sidebar {
 
   constructor(private readonly host: SidebarHost) {
     this.caseInsensitive = host.platform !== 'linux'
-    const tabButton = (tab: SidebarTab, label: string, iconName: string): HTMLButtonElement =>
-      h('button', { class: 'sidebar-tab', attrs: { type: 'button', role: 'tab', 'data-tab': tab }, on: { click: () => this.setTab(tab, true) } }, [icon(iconName), h('span', { text: label })])
-    this.tabButtons = { files: tabButton('files', 'Files', 'files'), outline: tabButton('outline', 'Outline', 'outline') }
+    const tabButton = (tab: SidebarTab, iconName: string): HTMLButtonElement =>
+      h('button', { class: 'sidebar-tab', attrs: { type: 'button', role: 'tab', 'data-tab': tab }, on: { click: () => this.setTab(tab, true) } }, [icon(iconName), h('span')])
+    this.tabButtons = { files: tabButton('files', 'files'), outline: tabButton('outline', 'outline') }
 
     this.folderName = h('span', { class: 'folder-name' })
+    const newFile = iconButton('plus', '', () => void this.newFile(this.folder!))
+    const more = iconButton('more', '', (e) => this.showFolderMenu(e.currentTarget as HTMLElement))
     this.folderHeader = h('div', { class: 'folder-header' }, [
       this.folderName,
-      iconButton('plus', 'New File', () => void this.newFile(this.folder!)),
-      iconButton('more', 'More', (e) => this.showFolderMenu(e.currentTarget as HTMLElement))
+      newFile,
+      more
     ])
-    this.tree = h('div', { class: 'tree', attrs: { role: 'tree', tabindex: 0, 'aria-label': 'Files' } })
-    this.filesEmpty = h('div', { class: 'sidebar-empty' }, [
-      h('p', { text: 'No folder open' }),
-      h('button', { class: 'btn btn-small', text: 'Open Folder…', attrs: { type: 'button' }, on: { click: () => void this.chooseFolder() } })
-    ])
-    this.outline = h('div', { class: 'outline', attrs: { role: 'tree', tabindex: 0, 'aria-label': 'Outline' } })
-    this.outlineEmpty = h('div', { class: 'sidebar-empty' }, [h('p', { text: 'No headings' }), h('p', { class: 'ui-hint', text: 'Headings you add appear here.' })])
+    this.tree = h('div', { class: 'tree', attrs: { role: 'tree', tabindex: 0 } })
+    const noFolder = h('p')
+    const noFolderHint = h('p', { class: 'ui-hint' })
+    const openFolder = h('button', { class: 'btn btn-small', attrs: { type: 'button' }, on: { click: () => void this.chooseFolder() } })
+    this.filesEmpty = h('div', { class: 'sidebar-empty' }, [noFolder, noFolderHint, openFolder])
+    this.outline = h('div', { class: 'outline', attrs: { role: 'tree', tabindex: 0 } })
+    const noHeadings = h('p')
+    const noHeadingsHint = h('p', { class: 'ui-hint' })
+    this.outlineEmpty = h('div', { class: 'sidebar-empty' }, [noHeadings, noHeadingsHint])
 
     this.panels = {
       files: h('div', { class: 'sidebar-panel', attrs: { role: 'tabpanel', 'data-panel': 'files' } }, [this.folderHeader, this.tree, this.filesEmpty]),
       outline: h('div', { class: 'sidebar-panel', attrs: { role: 'tabpanel', 'data-panel': 'outline' } }, [this.outline, this.outlineEmpty])
     }
-    const resizer = h('div', { class: 'sidebar-resizer', attrs: { role: 'separator', 'aria-orientation': 'vertical', 'aria-label': 'Resize sidebar' } })
+    const resizer = h('div', { class: 'sidebar-resizer', attrs: { role: 'separator', 'aria-orientation': 'vertical' } })
     this.el = h('aside', { class: 'sidebar', attrs: { id: 'sidebar' } }, [
       h('div', { class: 'sidebar-header' }, [h('div', { class: 'sidebar-tabs', attrs: { role: 'tablist' } }, [this.tabButtons.files, this.tabButtons.outline])]),
       this.panels.files,
@@ -99,8 +104,22 @@ export class Sidebar {
     })
     this.initResizer(resizer)
     this.setTab('files', false)
-    this.renderFiles()
-    this.renderOutline()
+    localized(() => {
+      this.tabButtons.files.lastElementChild!.textContent = t('Files')
+      this.tabButtons.outline.lastElementChild!.textContent = t('Outline')
+      this.tree.setAttribute('aria-label', t('Files'))
+      this.outline.setAttribute('aria-label', t('Outline'))
+      resizer.setAttribute('aria-label', t('Resize sidebar'))
+      setButtonTitle(newFile, t('New Document'))
+      setButtonTitle(more, t('More'))
+      noFolder.textContent = t('No folder open')
+      noFolderHint.textContent = t('Open the folder where you keep your documents to see them all here.')
+      openFolder.textContent = t('Open Folder…')
+      noHeadings.textContent = t('No headings')
+      noHeadingsHint.textContent = t('Headings you add appear here.')
+      this.renderFiles()
+      this.renderOutline()
+    })
   }
 
   // -------------------------------------------------------------------------
@@ -266,10 +285,10 @@ export class Sidebar {
     if (error) {
       frag.appendChild(h('div', { class: 'tree-message', text: error }))
     } else if (!this.children.has(rootKey)) {
-      frag.appendChild(h('div', { class: 'tree-message', text: 'Loading…' }))
+      frag.appendChild(h('div', { class: 'tree-message', text: t('Loading…') }))
     } else {
       this.renderEntries(this.children.get(rootKey)!, 0, frag)
-      if (!this.children.get(rootKey)!.length) frag.appendChild(h('div', { class: 'tree-message', text: this.host.showAllFiles() ? 'This folder is empty' : 'No Markdown files' }))
+      if (!this.children.get(rootKey)!.length) frag.appendChild(h('div', { class: 'tree-message', text: this.host.showAllFiles() ? t('This folder is empty') : t('No documents here yet') }))
     }
     this.tree.replaceChildren(frag)
     this.tree.scrollTop = scroll
@@ -300,7 +319,7 @@ export class Sidebar {
             this.renderEntries(kids, depth + 1, group)
             parent.appendChild(group)
           } else {
-            parent.appendChild(h('div', { class: 'tree-message', style: `--depth: ${depth + 1}`, text: 'Empty' }))
+            parent.appendChild(h('div', { class: 'tree-message', style: `--depth: ${depth + 1}`, text: t('Empty') }))
           }
         }
       }
@@ -428,38 +447,38 @@ export class Sidebar {
     const path = row.dataset.path!
     const isDir = row.dataset.dir === '1'
     const dir = isDir ? path : dirname(path)
-    const revealLabel = this.host.platform === 'darwin' ? 'Reveal in Finder' : 'Show in Explorer'
+    const revealLabel = this.host.platform === 'darwin' ? t('Reveal in Finder') : t('Show in Explorer')
     const entries: MenuEntry[] = [
-      !isDir && { label: 'Open', action: () => this.activateRow(row, false) },
-      !isDir && row.classList.contains('is-md') && { label: 'Open in New Window', action: () => this.host.openFile(path, true) },
+      !isDir && { label: t('Open'), action: () => this.activateRow(row, false) },
+      !isDir && row.classList.contains('is-md') && { label: t('Open in New Window'), action: () => this.host.openFile(path, true) },
       !isDir && 'separator',
-      { label: 'New File', action: () => void this.newFile(dir) },
-      { label: 'New Folder', action: () => void this.newFolder(dir) },
+      { label: t('New Document'), action: () => void this.newFile(dir) },
+      { label: t('New Folder'), action: () => void this.newFolder(dir) },
       'separator',
-      { label: 'Rename…', action: () => void this.rename(path) },
-      { label: 'Move to Trash', danger: true, action: () => void this.trash(path) },
+      { label: t('Rename…'), action: () => void this.rename(path) },
+      { label: t('Move to Trash'), danger: true, action: () => void this.trash(path) },
       'separator',
       { label: revealLabel, action: () => void window.mypora.revealPath(path) },
-      { label: 'Copy Path', action: () => void window.mypora.writeClipboard({ text: path }) }
+      { label: t('Copy Path'), action: () => void window.mypora.writeClipboard({ text: path }) }
     ]
     popupMenu(entries, at)
   }
 
   private folderMenuEntries(): MenuEntry[] {
     const folder = this.folder
-    const revealLabel = this.host.platform === 'darwin' ? 'Reveal in Finder' : 'Show in Explorer'
+    const revealLabel = this.host.platform === 'darwin' ? t('Reveal in Finder') : t('Show in Explorer')
     return [
-      folder ? { label: 'New File', action: () => void this.newFile(folder) } : null,
-      folder ? { label: 'New Folder', action: () => void this.newFolder(folder) } : null,
+      folder ? { label: t('New Document'), action: () => void this.newFile(folder) } : null,
+      folder ? { label: t('New Folder'), action: () => void this.newFolder(folder) } : null,
       'separator',
-      folder ? { label: 'Refresh', action: () => void this.refreshAll() } : null,
+      folder ? { label: t('Refresh'), action: () => void this.refreshAll() } : null,
       folder ? { label: revealLabel, action: () => void window.mypora.revealPath(folder) } : null,
       'separator',
-      { label: 'Show All Files', checked: this.host.showAllFiles(), action: () => this.host.toggleSetting('showAllFiles') },
-      { label: 'Show Hidden Files', checked: this.host.showHiddenFiles(), action: () => this.host.toggleSetting('showHiddenFiles') },
+      { label: t('Show All Files'), checked: this.host.showAllFiles(), action: () => this.host.toggleSetting('showAllFiles') },
+      { label: t('Show Hidden Files'), checked: this.host.showHiddenFiles(), action: () => this.host.toggleSetting('showHiddenFiles') },
       'separator',
-      { label: 'Open Folder…', action: () => void this.chooseFolder() },
-      folder ? { label: 'Close Folder', action: () => this.setFolder(null) } : null
+      { label: t('Open Folder…'), action: () => void this.chooseFolder() },
+      folder ? { label: t('Close Folder'), action: () => this.setFolder(null) } : null
     ]
   }
 
@@ -471,7 +490,7 @@ export class Sidebar {
   // File operations
 
   private async newFile(dir: string): Promise<void> {
-    const name = await promptText({ title: 'New File', message: `Create a Markdown file in “${basename(dir)}”.`, value: 'Untitled.md', selectStem: true, okLabel: 'Create' })
+    const name = await promptText({ title: t('New Document'), message: t('Create a document in “{0}”.', basename(dir)), value: `${t('Untitled')}.md`, selectStem: true, okLabel: t('Create') })
     if (!name) return
     try {
       const path = await window.mypora.createFile(dir, name)
@@ -484,7 +503,7 @@ export class Sidebar {
   }
 
   private async newFolder(dir: string): Promise<void> {
-    const name = await promptText({ title: 'New Folder', message: `Create a folder in “${basename(dir)}”.`, value: 'New Folder', okLabel: 'Create' })
+    const name = await promptText({ title: t('New Folder'), message: t('Create a folder in “{0}”.', basename(dir)), value: t('New Folder'), okLabel: t('Create') })
     if (!name) return
     try {
       const path = await window.mypora.createFolder(dir, name)
@@ -499,7 +518,7 @@ export class Sidebar {
 
   async rename(path: string): Promise<void> {
     const old = basename(path)
-    const name = await promptText({ title: 'Rename', value: old, selectStem: true, okLabel: 'Rename' })
+    const name = await promptText({ title: t('Rename'), value: old, selectStem: true, okLabel: t('Rename') })
     if (!name || name === old) return
     try {
       const next = await window.mypora.renamePath(path, name)
@@ -515,11 +534,11 @@ export class Sidebar {
 
   private async trash(path: string): Promise<void> {
     const name = basename(path)
-    const trashName = this.host.platform === 'win32' ? 'Recycle Bin' : 'Trash'
+    const trashName = this.host.platform === 'win32' ? t('Recycle Bin') : t('Trash')
     const response = await window.mypora.showMessageBox({
       type: 'warning',
-      message: `Move “${name}” to the ${trashName}?`,
-      buttons: [`Move to ${trashName}`, 'Cancel'],
+      message: t('Move “{0}” to the {1}?', name, trashName),
+      buttons: [t('Move to {0}', trashName), t('Cancel')],
       defaultId: 0,
       cancelId: 1
     })
@@ -558,7 +577,7 @@ export class Sidebar {
             style: `--depth: ${hd.level - min}`,
             attrs: { role: 'treeitem', tabindex: -1, 'data-index': i, 'aria-level': hd.level - min + 1 }
           },
-          [h('span', { class: 'outline-text', text: hd.text || '(empty heading)' })]
+          [h('span', { class: 'outline-text', text: hd.text || t('(empty heading)') })]
         )
       )
     })

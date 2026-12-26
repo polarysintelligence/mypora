@@ -10,6 +10,7 @@ import {
   type Settings,
   type TextEncoding
 } from '@shared/types'
+import { t } from '@shared/i18n'
 
 const MAX_FILE_SIZE = 64 * 1024 * 1024
 
@@ -17,8 +18,8 @@ export class UserFacingError extends Error {}
 
 export async function readTextFile(path: string): Promise<OpenedFile> {
   const st = await stat(path)
-  if (!st.isFile()) throw new UserFacingError(`"${basename(path)}" is not a file.`)
-  if (st.size > MAX_FILE_SIZE) throw new UserFacingError(`"${basename(path)}" is too large to open (${Math.round(st.size / 1048576)} MB).`)
+  if (!st.isFile()) throw new UserFacingError(t('“{0}” is not a file.', basename(path)))
+  if (st.size > MAX_FILE_SIZE) throw new UserFacingError(t('“{0}” is too large to open ({1} MB).', basename(path), Math.round(st.size / 1048576)))
   const buf = await readFile(path)
   let encoding: TextEncoding = 'utf8'
   let text: string
@@ -35,7 +36,7 @@ export async function readTextFile(path: string): Promise<OpenedFile> {
     text = swapped.toString('utf16le')
   } else {
     const probe = buf.subarray(0, 8000)
-    if (probe.includes(0)) throw new UserFacingError(`"${basename(path)}" looks like a binary file and cannot be opened as text.`)
+    if (probe.includes(0)) throw new UserFacingError(t('“{0}” is not a text document, so Mypora can’t open it.', basename(path)))
     text = buf.toString('utf8')
   }
   const crlf = text.match(/\r\n/g)?.length ?? 0
@@ -95,7 +96,7 @@ export async function listDirectory(dir: string, settings: Settings): Promise<Di
 export function validateFileName(name: string): string {
   const trimmed = name.trim()
   if (!trimmed || trimmed === '.' || trimmed === '..' || /[\\/:*?"<>|\u0000-\u001f]/.test(trimmed)) {
-    throw new UserFacingError(`"${name}" is not a valid file name.`)
+    throw new UserFacingError(t('“{0}” is not a valid file name.', name))
   }
   return trimmed
 }
@@ -159,7 +160,7 @@ export async function saveImage(req: SaveImageRequest, settings: Settings): Prom
   const target = await uniquePath(targetDir, sanitizeImageName(req.fileName))
   if (req.data) await writeFile(target, Buffer.from(req.data))
   else if (req.sourcePath) await copyFile(req.sourcePath, target)
-  else throw new UserFacingError('No image data to save.')
+  else throw new UserFacingError(t('No image data to save.'))
   const markdownPath = docDir && isInside(target, docDir) ? toMarkdownPath(relative(docDir, target)) : toMarkdownPath(target)
   return { markdownPath, absolutePath: target }
 }

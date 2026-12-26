@@ -1,6 +1,6 @@
 import { app, BrowserWindow, dialog, Menu, screen, shell, type ContextMenuParams, type MenuItemConstructorOptions } from 'electron'
 import { watch, type FSWatcher } from 'node:fs'
-import { readFile, stat } from 'node:fs/promises'
+import { stat } from 'node:fs/promises'
 import { basename, dirname, join, resolve } from 'node:path'
 import { randomUUID } from 'node:crypto'
 import {
@@ -12,9 +12,12 @@ import {
   type UntitledDocument,
   type ViewState
 } from '@shared/types'
+import { t } from '@shared/i18n'
 import { getStore } from './settings'
+import { systemLanguage } from './language'
+import { loadGuide, type Guide } from './guides'
 import { readTextFile, samePath, UserFacingError } from './files'
-import { localUrlToPath, rendererEntryUrl } from './protocol'
+import { licensePageUrl, localUrlToPath, rendererEntryUrl, type LicensePage } from './protocol'
 import { listCustomThemes } from './themes'
 
 export interface WindowContext {
@@ -26,6 +29,8 @@ export interface WindowContext {
   initialFile: OpenedFile | null
   initialUntitled: UntitledDocument | null
   initialFolder: string | null
+  /** Shows an unedited guide (welcome, reference): opening a file may replace it. */
+  showsGuide: boolean
   lastKnownContent: string | null
   fileWatcher: FSWatcher | null
   watchedPath: string | null
@@ -115,6 +120,8 @@ export interface CreateWindowOptions {
   file?: OpenedFile | null
   untitled?: UntitledDocument | null
   folder?: string | null
+  /** `untitled` is one of the bundled guides. */
+  guide?: boolean
 }
 
 export function createWindow(opts: CreateWindowOptions): WindowContext {
@@ -152,12 +159,14 @@ export function createWindow(opts: CreateWindowOptions): WindowContext {
       sidebar: settings.sidebarVisible,
       focusMode: settings.focusMode,
       typewriterMode: settings.typewriterMode,
-      statusBar: settings.showStatusBar
+      statusBar: settings.showStatusBar,
+      toolbar: settings.showToolbar
     },
     ready: false,
     initialFile: opts.file ?? null,
     initialUntitled: opts.untitled ?? null,
     initialFolder: opts.folder ?? null,
+    showsGuide: !!opts.guide,
     lastKnownContent: opts.file?.content ?? null,
     fileWatcher: null,
     watchedPath: null,
@@ -209,9 +218,9 @@ export function createWindow(opts: CreateWindowOptions): WindowContext {
     if (details.reason === 'clean-exit' || win.isDestroyed()) return
     const { response } = await dialog.showMessageBox(win, {
       type: 'error',
-      message: 'The editor stopped unexpectedly.',
-      detail: `Reason: ${details.reason}. Unsaved changes in this window may be lost.`,
-      buttons: ['Reload', 'Close Window']
+      message: t('The editor stopped unexpectedly.'),
+      detail: t('Reason: {0}. Unsaved changes in this window may be lost.', details.reason),
+      buttons: [t('Reload'), t('Close Window')]
     })
     ctx.doc.dirty = false
     if (response === 0) wc.reload()
@@ -233,6 +242,7 @@ export async function buildInitialPayload(ctx: WindowContext): Promise<InitialPa
     platform: process.platform as InitialPayload['platform'],
     appVersion: app.getVersion(),
     isDev: !app.isPackaged,
+    systemLanguage: systemLanguage(),
     settings: store.settings,
     file: ctx.initialFile,
     untitled: ctx.initialUntitled,
@@ -323,9 +333,9 @@ async function handleClose(ctx: WindowContext, e: Electron.Event): Promise<void>
       win.focus()
       const { response } = await dialog.showMessageBox(win, {
         type: 'warning',
-        message: `Do you want to save the changes you made to “${ctx.doc.title}”?`,
-        detail: 'Your changes will be lost if you don’t save them.',
-        buttons: ['Save', 'Don’t Save', 'Cancel'],
+        message: t('Do you want to save the changes you made to “{0}”?', ctx.doc.title),
+        detail: t('Your changes will be lost if you don’t save them.'),
+        buttons: [t('Save'), t('Don’t Save'), t('Cancel')],
         defaultId: 0,
         cancelId: 2,
         noLink: true
@@ -354,7 +364,7 @@ async function handleClose(ctx: WindowContext, e: Electron.Event): Promise<void>
 // Opening files
 
 function isReusable(ctx: WindowContext | undefined): ctx is WindowContext {
-  return !!ctx && !ctx.win.isDestroyed() && !ctx.doc.path && !ctx.doc.dirty && ctx.doc.empty && !ctx.initialFile && !ctx.initialUntitled
+  return !!ctx && !ctx.win.isDestroyed() && !ctx.doc.path && !ctx.doc.dirty && (ctx.doc.empty || ctx.showsGuide) && !ctx.initialFile && !ctx.initialUntitled
 }
 
 export async function openPath(
@@ -366,7 +376,7 @@ export async function openPath(
   try {
     isDir = (await stat(abs)).isDirectory()
   } catch {
-    await showError(opts.source, `“${basename(abs)}” could not be found.`, abs)
+    await showError(opts.source, t('“{0}” could not be found.', basename(abs)), abs)
     return 'error'
   }
   if (isDir) {
@@ -391,13 +401,14 @@ export async function openPath(
   try {
     file = await readTextFile(abs)
   } catch (err) {
-    await showError(opts.source, err instanceof UserFacingError ? err.message : `“${basename(abs)}” could not be opened.`, String((err as Error).message ?? err))
+    await showError(opts.source, err instanceof UserFacingError ? err.message : t('“{0}” could not be opened.', basename(abs)), String((err as Error).message ?? err))
     return 'error'
   }
   addRecent(abs)
   const candidate = opts.newWindow ? undefined : (opts.source ?? focusedContext())
   if (isReusable(candidate)) {
     candidate.lastKnownContent = file.content
+    candidate.showsGuide = false
     if (candidate.ready) {
       candidate.doc = { ...candidate.doc, path: abs, empty: false, title: basename(abs) }
       watchDocument(candidate, abs)
@@ -419,21 +430,47 @@ async function showError(ctx: WindowContext | undefined, message: string, detail
   else await dialog.showMessageBox(options)
 }
 
-export async function openMarkdownReference(): Promise<void> {
-  const refPath = join(app.getAppPath(), 'resources', 'Markdown Reference.md')
-  let content = '# Markdown Reference\n\nThe reference document could not be found.'
-  try {
-    content = await readFile(refPath, 'utf8')
-  } catch {
-    // keep fallback text
-  }
-  const untitled = { title: 'Markdown Reference', content }
+/** Opens a bundled guide as an unsaved copy, reusing the window when nothing has been written in it. */
+export async function openGuide(guide: Guide): Promise<void> {
+  const untitled = await loadGuide(guide)
   const current = focusedContext()
   if (isReusable(current) && current.ready) {
+    current.showsGuide = true
     current.win.webContents.send('file:load-untitled', untitled)
     return
   }
-  createWindow({ untitled })
+  createWindow({ untitled, guide: true })
+}
+
+const licenseWindows = new Map<LicensePage, BrowserWindow>()
+
+/** Shows the licenses of the bundled software in a plain, read-only window. */
+export function openLicenses(page: LicensePage): void {
+  const open = licenseWindows.get(page)
+  if (open && !open.isDestroyed()) {
+    open.show()
+    return
+  }
+  const win = new BrowserWindow({
+    width: 860,
+    height: 720,
+    title: t('Licenses'),
+    webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false, javascript: false, spellcheck: false }
+  })
+  licenseWindows.set(page, win)
+  win.on('closed', () => licenseWindows.delete(page))
+  win.on('page-title-updated', (e) => e.preventDefault())
+  if (process.platform !== 'darwin') win.setMenuBarVisibility(false)
+  win.webContents.setWindowOpenHandler(({ url }) => {
+    openExternalSafely(url)
+    return { action: 'deny' }
+  })
+  win.webContents.on('will-navigate', (e, url) => {
+    if (url.split('#')[0] === licensePageUrl(page)) return
+    e.preventDefault()
+    if (/^https?:/i.test(url)) openExternalSafely(url)
+  })
+  void win.loadURL(licensePageUrl(page))
 }
 
 // ---------------------------------------------------------------------------
@@ -531,9 +568,9 @@ function showContextMenu(ctx: WindowContext, params: ContextMenuParams): void {
 
   if (params.misspelledWord) {
     for (const s of params.dictionarySuggestions.slice(0, 6)) template.push({ label: s, click: () => wc.replaceMisspelling(s) })
-    if (!params.dictionarySuggestions.length) template.push({ label: 'No Guesses Found', enabled: false })
+    if (!params.dictionarySuggestions.length) template.push({ label: t('No Guesses Found'), enabled: false })
     template.push({
-      label: 'Learn Spelling',
+      label: t('Learn Spelling'),
       click: () => wc.session.addWordToSpellCheckerDictionary(params.misspelledWord)
     })
     template.push({ type: 'separator' })
@@ -541,77 +578,77 @@ function showContextMenu(ctx: WindowContext, params: ContextMenuParams): void {
 
   if (params.mediaType === 'image' && params.srcURL) {
     const localPath = localUrlToPath(params.srcURL)
-    template.push({ label: 'Copy Image', click: () => wc.copyImageAt(params.x, params.y) })
+    template.push({ label: t('Copy Image'), click: () => wc.copyImageAt(params.x, params.y) })
     if (localPath) {
-      template.push({ label: process.platform === 'darwin' ? 'Reveal Image in Finder' : 'Show Image in Folder', click: () => shell.showItemInFolder(localPath) })
-      template.push({ label: 'Open Image in Default App', click: () => void shell.openPath(localPath) })
+      template.push({ label: process.platform === 'darwin' ? t('Reveal Image in Finder') : t('Show Image in Folder'), click: () => shell.showItemInFolder(localPath) })
+      template.push({ label: t('Open Image in Default App'), click: () => void shell.openPath(localPath) })
     } else if (/^https?:/.test(params.srcURL)) {
-      template.push({ label: 'Open Image in Browser', click: () => openExternalSafely(params.srcURL) })
+      template.push({ label: t('Open Image in Browser'), click: () => openExternalSafely(params.srcURL) })
     }
     template.push({ type: 'separator' })
   }
 
   if (inEditor) {
     template.push(
-      { role: 'cut', enabled: params.editFlags.canCut },
-      { role: 'copy', enabled: params.editFlags.canCopy },
-      { role: 'paste', enabled: params.editFlags.canPaste },
-      cmd('Paste as Plain Text', 'paste-plain'),
+      { role: 'cut', label: t('Cut'), enabled: params.editFlags.canCut },
+      { role: 'copy', label: t('Copy'), enabled: params.editFlags.canCopy },
+      { role: 'paste', label: t('Paste'), enabled: params.editFlags.canPaste },
+      cmd(t('Paste Without Formatting'), 'paste-plain'),
       { type: 'separator' },
-      cmd('Copy as Markdown', 'copy-markdown'),
-      cmd('Copy as HTML', 'copy-html'),
+      cmd(t('Copy as Markdown'), 'copy-markdown'),
+      cmd(t('Copy as HTML'), 'copy-html'),
       { type: 'separator' },
       {
-        label: 'Format',
+        label: t('Format'),
         submenu: [
-          cmd('Bold', 'bold'),
-          cmd('Italic', 'italic'),
-          cmd('Underline', 'underline'),
-          cmd('Strikethrough', 'strike'),
-          cmd('Highlight', 'highlight'),
-          cmd('Inline Code', 'inline-code'),
-          cmd('Inline Math', 'inline-math'),
+          cmd(t('Bold'), 'bold'),
+          cmd(t('Italic'), 'italic'),
+          cmd(t('Underline'), 'underline'),
+          cmd(t('Strikethrough'), 'strike'),
+          cmd(t('Highlight'), 'highlight'),
+          cmd(t('Inline Code'), 'inline-code'),
+          cmd(t('Inline Formula'), 'inline-math'),
           { type: 'separator' },
-          cmd('Link', 'link'),
-          cmd('Clear Format', 'clear-format')
+          cmd(t('Link…'), 'link'),
+          cmd(t('Clear Format'), 'clear-format')
         ]
       },
       {
-        label: 'Paragraph',
+        label: t('Paragraph'),
         submenu: [
-          cmd('Heading 1', 'heading-1'),
-          cmd('Heading 2', 'heading-2'),
-          cmd('Heading 3', 'heading-3'),
-          cmd('Paragraph', 'paragraph'),
+          cmd(t('Heading 1'), 'heading-1'),
+          cmd(t('Heading 2'), 'heading-2'),
+          cmd(t('Heading 3'), 'heading-3'),
+          cmd(t('Normal Text'), 'paragraph'),
           { type: 'separator' },
-          cmd('Quote', 'quote'),
-          cmd('Bulleted List', 'bullet-list'),
-          cmd('Numbered List', 'ordered-list'),
-          cmd('Task List', 'task-list')
+          cmd(t('Quote'), 'quote'),
+          cmd(t('Bulleted List'), 'bullet-list'),
+          cmd(t('Numbered List'), 'ordered-list'),
+          cmd(t('Task List'), 'task-list')
         ]
       },
       {
-        label: 'Insert',
+        label: t('Insert'),
         submenu: [
-          cmd('Table', 'insert-table'),
-          cmd('Code Block', 'code-block'),
-          cmd('Math Block', 'math-block'),
-          cmd('Image…', 'image-local'),
-          cmd('Footnote', 'footnote'),
-          cmd('Horizontal Line', 'hr'),
-          cmd('Table of Contents', 'toc'),
+          cmd(t('Table…'), 'insert-table'),
+          cmd(t('Code Block'), 'code-block'),
+          cmd(t('Formula Block'), 'math-block'),
+          cmd(t('Image…'), 'image-local'),
+          cmd(t('Footnote'), 'footnote'),
+          cmd(t('Horizontal Line'), 'hr'),
+          cmd(t('Table of Contents'), 'toc'),
           { type: 'separator' },
-          cmd('Mermaid Flowchart', 'diagram-flowchart'),
-          cmd('Mermaid Sequence Diagram', 'diagram-sequence')
+          cmd(`${t('Flowchart')} (Mermaid)`, 'diagram-flowchart'),
+          cmd(`${t('Sequence Diagram')} (Mermaid)`, 'diagram-sequence')
         ]
       }
     )
   } else if (params.selectionText) {
-    template.push({ role: 'copy' })
+    template.push({ role: 'copy', label: t('Copy') })
   }
 
   if (!app.isPackaged) {
-    template.push({ type: 'separator' }, { label: 'Inspect Element', click: () => wc.inspectElement(params.x, params.y) })
+    template.push({ type: 'separator' }, { label: t('Inspect Element'), click: () => wc.inspectElement(params.x, params.y) })
   }
   if (template.length) Menu.buildFromTemplate(template).popup({ window: win })
 }

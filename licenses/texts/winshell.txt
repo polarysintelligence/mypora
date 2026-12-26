@@ -1,0 +1,3 @@
+WinShell plug-in for NSIS, by Anders.
+
+Its author publishes it as “Freeware” on the NSIS Wiki, for use in installers. The download contains no licence text.

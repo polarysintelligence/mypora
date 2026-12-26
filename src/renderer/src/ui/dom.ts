@@ -41,6 +41,26 @@ export function iconButton(name: string, title: string, onClick: (e: MouseEvent)
   return h('button', { class: `icon-btn ${cls}`.trim(), title, attrs: { type: 'button', 'aria-label': title }, on: { click: onClick } }, [icon(name)])
 }
 
+const localizers: (() => void)[] = []
+
+/**
+ * Runs `fn` now and again whenever the interface language changes. For the window chrome, which is built
+ * once and lives as long as the window; menus and dialogs are created on demand and just call t().
+ */
+export function localized(fn: () => void): void {
+  localizers.push(fn)
+  fn()
+}
+
+export function relocalize(): void {
+  for (const fn of localizers) fn()
+}
+
+export function setButtonTitle(el: HTMLElement, title: string): void {
+  el.title = title
+  el.setAttribute('aria-label', title)
+}
+
 export function basename(path: string): string {
   const parts = path.split(/[\\/]/)
   return parts[parts.length - 1] || path

@@ -1,3 +1,5 @@
+import { t } from '@shared/i18n'
+import type { RemoteConsent } from '@shared/types'
 import { StateEffect, StateField, type EditorSelection, type EditorState, type Extension, type Text } from '@codemirror/state'
 import { EditorView, ViewPlugin } from '@codemirror/view'
 
@@ -76,14 +78,15 @@ export interface DocContext {
   docPath: string | null
   dark: boolean
   plantumlServer: string
-  enableRemote: boolean
+  /** Whether PlantUML diagrams may be sent to the server. */
+  remote: RemoteConsent
 }
 
 export const setDocContext = StateEffect.define<DocContext>()
 
 /** Per-document information that affects rendering (document folder for relative images, theme darkness). */
 export const docContextField = StateField.define<DocContext>({
-  create: () => ({ docPath: null, dark: false, plantumlServer: 'https://www.plantuml.com/plantuml', enableRemote: true }),
+  create: () => ({ docPath: null, dark: false, plantumlServer: 'https://www.plantuml.com/plantuml', remote: 'ask' }),
   update(value, tr) {
     for (const e of tr.effects) if (e.is(setDocContext)) return e.value
     return value
@@ -257,5 +260,5 @@ const CALLOUT_TITLES: Record<string, string> = {
 }
 
 export function calloutTitle(type: string): string {
-  return CALLOUT_TITLES[type] ?? type.charAt(0).toUpperCase() + type.slice(1)
+  return CALLOUT_TITLES[type] ? t(CALLOUT_TITLES[type]) : type.charAt(0).toUpperCase() + type.slice(1)
 }

@@ -30,15 +30,21 @@ module.exports = {
     icon: 'build/icon.png',
     identity: hasCertificate ? undefined : '-',
     hardenedRuntime: true,
+    extraResources: [
+      // Spanish text for the folder-access prompts.
+      { from: 'build/mac/es.lproj', to: 'es.lproj' },
+      // Shown by Help › Licenses. On Windows electron-builder already puts it next to the executable.
+      { from: 'node_modules/electron/dist/LICENSES.chromium.html', to: 'LICENSES.chromium.html' }
+    ],
     target: [
       { target: 'dmg', arch: ['arm64', 'x64'] },
       { target: 'zip', arch: ['arm64', 'x64'] }
     ],
     artifactName: '${productName}-${version}-mac-${arch}.${ext}',
     extendInfo: {
-      NSDesktopFolderUsageDescription: 'Mypora opens and saves the Markdown files you choose on your Desktop.',
-      NSDocumentsFolderUsageDescription: 'Mypora opens and saves the Markdown files you choose in Documents.',
-      NSDownloadsFolderUsageDescription: 'Mypora opens and saves the Markdown files you choose in Downloads.'
+      NSDesktopFolderUsageDescription: 'Mypora opens and saves the documents you choose on your Desktop.',
+      NSDocumentsFolderUsageDescription: 'Mypora opens and saves the documents you choose in Documents.',
+      NSDownloadsFolderUsageDescription: 'Mypora opens and saves the documents you choose in Downloads.'
     }
   },
   dmg: { artifactName: '${productName}-${version}-mac-${arch}.${ext}' },
@@ -56,6 +62,8 @@ module.exports = {
   },
   nsis: {
     oneClick: false,
+    // elevate.exe is only needed by automatic updates, which Mypora doesn't have.
+    packElevateHelper: false,
     perMachine: false,
     allowToChangeInstallationDirectory: true,
     createDesktopShortcut: true,

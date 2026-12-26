@@ -85,7 +85,7 @@ class BlockBuilder {
     readonly ctx: DocContext
   ) {
     this.doc = state.doc
-    this.diagramOpts = { dark: ctx.dark, plantumlServer: ctx.plantumlServer, enableRemote: ctx.enableRemote }
+    this.diagramOpts = { dark: ctx.dark, plantumlServer: ctx.plantumlServer, remote: ctx.remote }
   }
 
   lineClass(lineNo: number, cls: string, target: Range<Decoration>[] = this.always): void {

@@ -1,8 +1,9 @@
+import { t } from '@shared/i18n'
 import { EditorView, WidgetType } from '@codemirror/view'
 import { syntaxTree } from '@codemirror/language'
 import { IterMode } from '@lezer/common'
 import { renderMath } from '../../render/math'
-import { cachedDiagram, diagramHeight, diagramKey, rememberDiagramHeight, renderDiagram, type DiagramOptions, type DiagramResult } from '../../render/diagrams'
+import { cachedDiagram, diagramHeight, diagramKey, rememberDiagramHeight, remotePermission, renderDiagram, type DiagramOptions, type DiagramResult } from '../../render/diagrams'
 import { sanitizeHtml } from '../../render/html'
 import { lineLayout, type LineMarker } from './layout'
 import { calloutTitle, escapeHtml } from './shared'
@@ -72,8 +73,8 @@ export class ImageWidget extends WidgetType {
       icon.className = 'mp-image-broken-icon'
       const label = document.createElement('span')
       label.className = 'mp-image-broken-label'
-      label.textContent = this.alt || this.rawSrc || 'Image'
-      wrap.title = this.rawSrc ? `Image not found: ${this.rawSrc}` : 'Image has no source'
+      label.textContent = this.alt || this.rawSrc || t('Image')
+      wrap.title = this.rawSrc ? t('Image not found: {0}', this.rawSrc) : t('Image has no source')
       wrap.append(icon, label)
     }
     if (!this.url) broken()
@@ -149,7 +150,7 @@ export class MathWidget extends WidgetType {
     const r = renderMath(this.tex, display)
     el.classList.toggle('mp-math-error', !!r.error)
     if (!this.tex.trim()) {
-      body.innerHTML = `<span class="mp-math-empty">${display ? 'Empty math block' : '$ $'}</span>`
+      body.innerHTML = `<span class="mp-math-empty">${display ? escapeHtml(t('Empty math block')) : '$ $'}</span>`
       return
     }
     if (r.error && !display) {
@@ -215,6 +216,42 @@ interface DiagramDom extends HTMLElement {
 
 let diagramToken = 0
 
+/** Shown in place of a PlantUML diagram until the user allows sending it to the server. */
+function permissionRequest({ consent, server }: { consent: 'ask' | 'deny'; server: string }): HTMLElement {
+  const box = document.createElement('div')
+  box.className = 'mp-permission'
+  const title = document.createElement('strong')
+  const text = document.createElement('p')
+  box.append(title, text)
+  if (consent === 'deny') {
+    title.textContent = t('PlantUML diagram not drawn')
+    text.textContent = t('Sending diagrams to an external server is turned off. You can change this in Settings.')
+    return box
+  }
+  title.textContent = t('This diagram needs your permission')
+  text.textContent = t('PlantUML diagrams are drawn by an external server ({0}). If you allow it, the text of the diagram is sent there every time it changes. Nothing has been sent yet.', server)
+  const buttons = document.createElement('div')
+  buttons.className = 'mp-permission-buttons'
+  const button = (label: string, scope: 'document' | 'always'): void => {
+    const b = document.createElement('button')
+    b.type = 'button'
+    b.className = 'btn btn-small'
+    b.dataset.scope = scope
+    b.textContent = label
+    // Don't move the cursor into the diagram's source.
+    b.addEventListener('mousedown', (e) => {
+      e.preventDefault()
+      e.stopPropagation()
+    })
+    b.addEventListener('click', () => remotePermission.grant(scope))
+    buttons.append(b)
+  }
+  button(t('Allow in this document'), 'document')
+  button(t('Always allow'), 'always')
+  box.append(buttons)
+  return box
+}
+
 export class DiagramWidget extends WidgetType {
   readonly key: string
   constructor(
@@ -237,9 +274,12 @@ export class DiagramWidget extends WidgetType {
     el.classList.toggle('mp-invert-dark', !!result.invertInDark)
     el.classList.remove('mp-diagram-loading')
     const body = el.querySelector('.mp-diagram-body') as HTMLElement
-    if (result.error) {
+    if (result.blocked) {
+      el.classList.remove('mp-diagram-has-error')
+      body.replaceChildren(permissionRequest(result.blocked))
+    } else if (result.error) {
       el.classList.add('mp-diagram-has-error')
-      body.innerHTML = `<div class="mp-render-error"><strong>${escapeHtml(DIAGRAM_LABELS[this.lang] ?? this.lang)} error</strong><pre>${escapeHtml(result.error)}</pre></div>`
+      body.innerHTML = `<div class="mp-render-error"><strong>${escapeHtml(t('{0} error', DIAGRAM_LABELS[this.lang] ?? this.lang))}</strong><pre>${escapeHtml(result.error)}</pre></div>`
     } else {
       el.classList.remove('mp-diagram-has-error')
       body.innerHTML = result.html
@@ -409,16 +449,16 @@ export class CodeFenceWidget extends WidgetType {
       const copy = document.createElement('button')
       copy.className = 'mp-code-copy'
       copy.type = 'button'
-      copy.textContent = 'Copy'
-      copy.title = 'Copy code'
+      copy.textContent = t('Copy')
+      copy.title = t('Copy code')
       copy.addEventListener('mousedown', (e) => {
         e.preventDefault()
         e.stopPropagation()
         const found = findFencedCode(view, view.posAtDOM(el))
         if (!found) return
         void window.mypora.writeClipboard({ text: found.code.replace(/\n$/, '') })
-        copy.textContent = 'Copied'
-        setTimeout(() => (copy.textContent = 'Copy'), 1200)
+        copy.textContent = t('Copied')
+        setTimeout(() => (copy.textContent = t('Copy')), 1200)
       })
       el.append(lang, copy)
     }
@@ -553,9 +593,9 @@ export class CalloutTitleWidget extends WidgetType {
     icon.className = 'mp-callout-icon'
     el.appendChild(icon)
     if (this.showTitle) {
-      const t = document.createElement('span')
-      t.textContent = calloutTitle(this.type)
-      el.appendChild(t)
+      const title = document.createElement('span')
+      title.textContent = calloutTitle(this.type)
+      el.appendChild(title)
     }
     return el
   }
@@ -596,7 +636,7 @@ export class TocWidget extends WidgetType {
     if (!this.items.length) {
       const empty = document.createElement('div')
       empty.className = 'mp-toc-empty'
-      empty.textContent = 'Table of contents — add headings to populate it'
+      empty.textContent = t('Table of contents — it fills in as you add headings')
       el.appendChild(empty)
       return
     }

@@ -8,23 +8,29 @@ import {
   type MenuCommand,
   type OpenedFile,
   type Platform,
+  type RemoteConsent,
   type Settings,
   type TextEncoding,
   type ThemeInfo,
   type UntitledDocument
 } from '@shared/types'
+import { resolveLanguage, getLanguage, setLanguage, t } from '@shared/i18n'
 import { MyporaEditor } from './editor/setup'
 import { collectHeadings, plainInlineText } from './editor/headings'
+import { activeFormats } from './editor/activeFormats'
+import { applyLink, linkTarget } from './editor/commands'
 import { docStats } from './editor/stats'
 import { copyAs, pasteConfig, pastePlain } from './editor/paste'
 import { insertTable, type DocContext } from './editor/livePreview'
-import { buildExportHtml, type ExportTarget } from './render/export'
+import { remotePermission } from './render/diagrams'
+import { buildExportHtml, usesPlantUml, type ExportTarget } from './render/export'
 import { builtinThemeCss, loadTheme, type LoadedTheme } from './themes'
 import { Sidebar, SIDEBAR_MAX, SIDEBAR_MIN, type SidebarTab } from './ui/sidebar'
 import { StatusBar, type CountMode } from './ui/statusbar'
-import { openPreferences } from './ui/settings'
-import { isModalOpen, pickTableSize, showBanner, toast, type BannerAction, type BannerHandle } from './ui/dialogs'
-import { basename, debounce, errorMessage, h, isInside, samePath } from './ui/dom'
+import { Toolbar } from './ui/toolbar'
+import { openPreferences, refreshPreferences, type PreferencesContext } from './ui/settings'
+import { isModalOpen, pickTableSize, promptLink, showBanner, toast, type BannerAction, type BannerHandle } from './ui/dialogs'
+import { basename, debounce, errorMessage, h, isInside, relocalize, samePath } from './ui/dom'
 
 interface DocumentState {
   path: string | null
@@ -43,6 +49,7 @@ interface ViewFlags {
   focusMode: boolean
   typewriterMode: boolean
   statusBar: boolean
+  toolbar: boolean
 }
 
 /** Commands that still make sense while typing in a text field (search panel, dialogs). */
@@ -76,6 +83,9 @@ export class App {
   private doc!: DocumentState
   private sidebar!: Sidebar
   private statusbar!: StatusBar
+  private toolbar!: Toolbar
+  /** PlantUML was allowed for the current document only. */
+  private documentConsent = false
   private appEl!: HTMLElement
   private titleEl!: HTMLElement
   private editedEl!: HTMLElement
@@ -93,7 +103,8 @@ export class App {
     this.platform = payload.platform
     this.caseInsensitive = payload.platform !== 'linux'
     const s = payload.settings
-    this.view = { sidebar: s.sidebarVisible, focusMode: s.focusMode, typewriterMode: s.typewriterMode, statusBar: s.showStatusBar }
+    this.applyLanguage(s)
+    this.view = { sidebar: s.sidebarVisible, focusMode: s.focusMode, typewriterMode: s.typewriterMode, statusBar: s.showStatusBar, toolbar: s.showToolbar }
     const storedMode = localStorage.getItem('mypora.countMode')
     this.countMode = storedMode === 'characters' || storedMode === 'lines' || storedMode === 'minutes' ? storedMode : 'words'
     this.themeStyle = h('style', { attrs: { id: 'mp-theme' } })
@@ -144,7 +155,9 @@ export class App {
         localStorage.setItem('mypora.countMode', mode)
       }
     })
-    const workspace = h('main', { class: 'workspace', attrs: { id: 'workspace' } }, [titlebar, this.bannerHost, editorHost, this.statusbar.el])
+    this.toolbar = new Toolbar({ run: (command) => void this.command(command) })
+    remotePermission.grant = (scope) => this.allowRemote(scope)
+    const workspace = h('main', { class: 'workspace', attrs: { id: 'workspace' } }, [titlebar, this.toolbar.el, this.bannerHost, editorHost, this.statusbar.el])
     this.appEl.replaceChildren(this.sidebar.el, workspace)
 
     // Initial document
@@ -173,6 +186,7 @@ export class App {
       { onUpdate: (u) => this.onEditorUpdate(u) }
     )
     this.doc.saved = this.editor.doc
+    if (p.untitled && !p.file) this.editor.startAtBlankLine()
 
     // Sidebar
     this.setSidebarWidth(s.sidebarWidth)
@@ -185,6 +199,7 @@ export class App {
     this.wireEvents()
     this.refreshOutline()
     this.refreshStats()
+    this.toolbarSoon()
     this.updateInfo()
     this.updateDocState()
     this.reportViewState()
@@ -240,9 +255,11 @@ export class App {
     if (u.selectionSet || u.docChanged) {
       this.scheduleActiveHeading(false)
       if (!u.docChanged) this.selectionStatsSoon()
+      this.toolbarSoon()
     }
   }
 
+  private readonly toolbarSoon = debounce(() => this.toolbar.setActive(activeFormats(this.editor.state)), 60)
   private readonly outlineSoon = debounce(() => this.refreshOutline(), 250)
   private readonly statsSoon = debounce(() => this.refreshStats(true), 300)
   private readonly selectionStatsSoon = debounce(() => this.refreshStats(false), 120)
@@ -282,7 +299,7 @@ export class App {
     const parts: string[] = []
     if (this.doc.encoding !== 'utf8') parts.push(encodingLabel(this.doc.encoding))
     if (this.doc.eol === '\r\n') parts.push('CRLF')
-    this.statusbar.setInfo(parts.join(' · '), parts.length ? 'The file’s encoding and line endings are kept when saving.' : '')
+    this.statusbar.setInfo(parts.join(' · '), parts.length ? t('The file’s encoding and line endings are kept when saving.') : '')
   }
 
   // -------------------------------------------------------------------------
@@ -293,7 +310,8 @@ export class App {
   }
 
   private title(): string {
-    return this.doc.path ? basename(this.doc.path) : this.doc.untitledTitle
+    if (this.doc.path) return basename(this.doc.path)
+    return this.doc.untitledTitle === 'Untitled' ? t('Untitled') : this.doc.untitledTitle
   }
 
   private updateDocState(): void {
@@ -306,7 +324,7 @@ export class App {
     window.mypora.reportState({ path: this.doc.path, dirty, empty, title })
     this.titleEl.textContent = title
     this.titleEl.title = this.doc.path ?? ''
-    this.editedEl.textContent = this.doc.deleted ? '— Deleted' : dirty ? '— Edited' : ''
+    this.editedEl.textContent = this.doc.deleted ? `— ${t('Deleted')}` : dirty ? `— ${t('Edited')}` : ''
   }
 
   private docContext(): DocContext {
@@ -314,19 +332,56 @@ export class App {
       docPath: this.doc?.path ?? null,
       dark: this.theme.dark,
       plantumlServer: this.settings.plantumlServer,
-      enableRemote: this.settings.enableRemoteDiagrams
+      remote: this.remoteConsent()
     }
+  }
+
+  // -------------------------------------------------------------------------
+  // PlantUML permission (its diagrams are drawn by an external server)
+
+  private remoteConsent(): RemoteConsent {
+    const { plantumlConsent } = this.settings
+    return plantumlConsent === 'ask' && this.documentConsent ? 'allow' : plantumlConsent
+  }
+
+  private allowRemote(scope: 'document' | 'always'): void {
+    if (scope === 'always') {
+      this.persist({ plantumlConsent: 'allow' })
+      return
+    }
+    this.documentConsent = true
+    this.editor.setContext(this.docContext())
+  }
+
+  /** Asks before an export sends diagrams to the server. Resolves null to cancel the export. */
+  private async exportConsent(source: string): Promise<RemoteConsent | null> {
+    const consent = this.remoteConsent()
+    if (consent !== 'ask' || !usesPlantUml(source)) return consent
+    const response = await window.mypora.showMessageBox({
+      type: 'question',
+      message: t('This document has PlantUML diagrams. Send them to an external server to draw them?'),
+      detail: t('The text of the diagrams would be sent to {0}. Without permission, the exported document shows their text instead.', new URL(this.settings.plantumlServer).host),
+      buttons: [t('Export Without Sending'), t('Allow in this document'), t('Cancel')],
+      defaultId: 0,
+      cancelId: 2
+    })
+    if (response === 2) return null
+    if (response === 0) return 'deny'
+    this.allowRemote('document')
+    return 'allow'
   }
 
   private setDocument(content: string, doc: Omit<DocumentState, 'saved'>): void {
     this.banner?.close()
     this.banner = null
     this.doc = { ...doc, saved: null as unknown as Text }
+    this.documentConsent = false
     this.editor.setDocument(content, this.docContext())
     this.doc.saved = this.editor.doc
     this.sidebar.documentOpened(this.doc.path)
     this.refreshOutline()
     this.refreshStats()
+    this.toolbarSoon()
     this.updateInfo()
     this.updateDocState()
     this.editor.focusEditor()
@@ -338,6 +393,7 @@ export class App {
 
   loadUntitled(doc: UntitledDocument): void {
     this.setDocument(doc.content, { path: null, untitledTitle: doc.title, encoding: 'utf8', eol: '\n', deleted: false })
+    this.editor.startAtBlankLine()
   }
 
   folderChanged(dir: string): void {
@@ -356,9 +412,9 @@ export class App {
     if (this.settings.autoSave && this.doc.path && !this.doc.deleted && (await this.save(false, true))) return true
     const response = await window.mypora.showMessageBox({
       type: 'warning',
-      message: `Do you want to save the changes you made to “${this.title()}”?`,
-      detail: 'Your changes will be lost if you don’t save them.',
-      buttons: ['Save', 'Don’t Save', 'Cancel'],
+      message: t('Do you want to save the changes you made to “{0}”?', this.title()),
+      detail: t('Your changes will be lost if you don’t save them.'),
+      buttons: [t('Save'), t('Don’t Save'), t('Cancel')],
       defaultId: 0,
       cancelId: 2
     })
@@ -431,8 +487,8 @@ export class App {
         this.updateDocState()
         return true
       } catch (err) {
-        if (quiet) toast(`Could not save “${this.title()}”: ${errorMessage(err)}`, 'error')
-        else await window.mypora.showMessageBox({ type: 'error', message: `“${this.title()}” could not be saved.`, detail: errorMessage(err) })
+        if (quiet) toast(t('Could not save “{0}”: {1}', this.title(), errorMessage(err)), 'error')
+        else await window.mypora.showMessageBox({ type: 'error', message: t('“{0}” could not be saved.', this.title()), detail: errorMessage(err) })
         return false
       }
     }
@@ -463,7 +519,7 @@ export class App {
       }
     }
     name = name.replace(/[\\/:*?"<>|\u0000-\u001f]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 60).trim()
-    return name || 'Untitled'
+    return name || t('Untitled')
   }
 
   async respondToSaveRequest(id: string): Promise<void> {
@@ -489,10 +545,10 @@ export class App {
     if (!file) {
       this.doc.deleted = true
       this.updateDocState()
-      this.showBanner(`“${name}” was deleted or moved by another application. Save it to keep this document.`, [
-        { label: 'Save', primary: true, run: () => void this.save(false) },
-        { label: 'Save As…', run: () => void this.save(true) },
-        { label: 'Dismiss', run: () => undefined }
+      this.showBanner(t('“{0}” was deleted or moved by another application. Save it to keep this document.', name), [
+        { label: t('Save'), primary: true, run: () => void this.save(false) },
+        { label: t('Save As…'), run: () => void this.save(true) },
+        { label: t('Dismiss'), run: () => undefined }
       ])
       return
     }
@@ -511,9 +567,9 @@ export class App {
       this.applyReload(file)
       return
     }
-    this.showBanner(`“${name}” was changed by another application.`, [
-      { label: 'Reload', primary: true, run: () => void this.reloadFromDisk(true) },
-      { label: 'Keep My Version', run: () => undefined }
+    this.showBanner(t('“{0}” was changed by another application.', name), [
+      { label: t('Reload'), primary: true, run: () => void this.reloadFromDisk(true) },
+      { label: t('Keep My Version'), run: () => undefined }
     ])
   }
 
@@ -537,8 +593,8 @@ export class App {
     if (!confirmed && this.isDirty()) {
       const response = await window.mypora.showMessageBox({
         type: 'warning',
-        message: `Discard your changes to “${this.title()}” and reload it from disk?`,
-        buttons: ['Reload', 'Cancel'],
+        message: t('Discard your changes to “{0}” and reload it from disk?', this.title()),
+        buttons: [t('Reload'), t('Cancel')],
         defaultId: 0,
         cancelId: 1
       })
@@ -554,9 +610,30 @@ export class App {
   // -------------------------------------------------------------------------
   // Settings and themes
 
+  private applyLanguage(s: Settings): void {
+    setLanguage(resolveLanguage(s.language, [this.payload.systemLanguage]))
+    document.documentElement.lang = getLanguage()
+  }
+
+  private preferencesContext(): PreferencesContext {
+    return { platform: this.platform, settings: () => this.settings, themes: () => this.customThemes }
+  }
+
+  private languageChanged(): void {
+    relocalize()
+    this.editor.relocalize()
+    this.updateDocState()
+    this.updateInfo()
+    refreshPreferences(this.preferencesContext())
+  }
+
   applySettings(next: Settings): void {
     const prev = this.settings
     this.settings = next
+    if (next.language !== prev.language) {
+      this.applyLanguage(next)
+      this.languageChanged()
+    }
     this.applyUserStyles(next)
     pasteConfig.richTextAsMarkdown = next.pasteRichTextAsMarkdown
     // View state (sidebar, focus mode, …) is per window: other windows' toggles are persisted for new
@@ -622,13 +699,15 @@ export class App {
       sidebar: this.view.sidebar,
       focusMode: this.view.focusMode,
       typewriterMode: this.view.typewriterMode,
-      statusBar: this.view.statusBar
+      statusBar: this.view.statusBar,
+      toolbar: this.view.toolbar
     })
   }
 
   private applyViewFlags(): void {
     this.appEl.classList.toggle('sidebar-visible', this.view.sidebar)
     this.appEl.classList.toggle('statusbar-hidden', !this.view.statusBar)
+    this.toolbar.el.hidden = !this.view.toolbar
     this.sidebar.setVisible(this.view.sidebar)
     this.statusbar.setView(this.view.sidebar, this.editor.sourceMode)
   }
@@ -672,11 +751,11 @@ export class App {
     this.editor.focusEditor()
   }
 
-  private setMode(key: 'focusMode' | 'typewriterMode' | 'statusBar', on: boolean): void {
+  private setMode(key: 'focusMode' | 'typewriterMode' | 'statusBar' | 'toolbar', on: boolean): void {
     this.view[key] = on
-    if (key === 'statusBar') {
+    if (key === 'statusBar' || key === 'toolbar') {
       this.applyViewFlags()
-      this.persist({ showStatusBar: on })
+      this.persist(key === 'toolbar' ? { showToolbar: on } : { showStatusBar: on })
     } else {
       this.editor.update({ [key]: on })
       this.persist({ [key]: on })
@@ -695,11 +774,14 @@ export class App {
       themeCss = builtinThemeCss('github')
       dark = false
     }
-    this.statusbar.setInfo(target === 'print' ? 'Preparing to print…' : 'Exporting…')
+    const source = this.editor.getText()
+    const remote = await this.exportConsent(source)
+    if (!remote) return
+    this.statusbar.setInfo(target === 'print' ? t('Preparing to print…') : t('Exporting…'))
     try {
       const fallbackTitle = this.doc.path ? basename(this.doc.path).replace(/\.[^.]+$/, '') : this.suggestedName()
       const { html, title } = await buildExportHtml({
-        source: this.editor.getText(),
+        source,
         docPath: this.doc.path,
         fallbackTitle,
         target,
@@ -708,16 +790,22 @@ export class App {
         dark,
         userCss: this.userCss(target),
         plantumlServer: this.settings.plantumlServer,
-        enableRemote: this.settings.enableRemoteDiagrams
+        remote
       })
       if (target === 'print') {
         await window.mypora.print(html)
       } else {
         const out = await window.mypora.exportDocument({ html, format: target, docPath: this.doc.path, title })
-        if (out) toast(`Exported “${basename(out)}”`, 'success')
+        if (out) {
+          const failed = (err: unknown): void => toast(errorMessage(err), 'error')
+          toast(t('Saved “{0}”', basename(out)), 'success', [
+            { label: t('Open'), run: () => void window.mypora.openExternal(out).catch(failed) },
+            { label: this.platform === 'darwin' ? t('Reveal in Finder') : t('Show in Folder'), run: () => void window.mypora.revealPath(out).catch(failed) }
+          ])
+        }
       }
     } catch (err) {
-      await window.mypora.showMessageBox({ type: 'error', message: target === 'print' ? 'The document could not be printed.' : 'The document could not be exported.', detail: errorMessage(err) })
+      await window.mypora.showMessageBox({ type: 'error', message: target === 'print' ? t('The document could not be printed.') : t('The document could not be exported.'), detail: errorMessage(err) })
     } finally {
       this.updateInfo()
     }
@@ -768,6 +856,9 @@ export class App {
       case 'toggle-statusbar':
         this.setMode('statusBar', !this.view.statusBar)
         return
+      case 'toggle-toolbar':
+        this.setMode('toolbar', !this.view.toolbar)
+        return
       case 'zoom-in':
         void api.setZoom(1)
         return
@@ -778,7 +869,7 @@ export class App {
         void api.setZoom(null)
         return
       case 'preferences':
-        if (!modal) openPreferences({ platform: this.platform, settings: () => this.settings, themes: () => this.customThemes })
+        if (!modal) openPreferences(this.preferencesContext())
         return
       case 'open-folder-in-sidebar': {
         if (modal) return
@@ -817,6 +908,15 @@ export class App {
       case 'paste-plain':
         void pastePlain(view)
         return
+      case 'link': {
+        // Source mode is for writing Markdown: there the link syntax is inserted directly.
+        if (this.editor.sourceMode) break
+        const target = await linkTarget(view)
+        const answer = await promptLink({ text: target.text, url: target.url }, target.existing)
+        if (answer) applyLink(view, target, answer)
+        else this.editor.focusEditor()
+        return
+      }
       case 'insert-table': {
         const size = await pickTableSize()
         if (size) insertTable(view, size.cols, size.rows - 1)

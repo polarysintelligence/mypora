@@ -1,4 +1,5 @@
-import { BUILTIN_THEMES, DEFAULT_SETTINGS, type Platform, type Settings, type ThemeInfo } from '@shared/types'
+import { BUILTIN_THEMES, DEFAULT_SETTINGS, type Platform, type RemoteConsent, type Settings, type ThemeInfo } from '@shared/types'
+import { LANGUAGE_NAMES, t, type LanguageSetting } from '@shared/i18n'
 import { errorMessage, h } from './dom'
 import { showModal, toast } from './dialogs'
 
@@ -8,12 +9,12 @@ export interface PreferencesContext {
   themes(): ThemeInfo[]
 }
 
-const WIDTHS: [number, string][] = [
-  [680, 'Narrow (680 px)'],
-  [860, 'Default (860 px)'],
-  [1040, 'Wide (1040 px)'],
-  [1280, 'Extra wide (1280 px)'],
-  [2400, 'Full window']
+const WIDTHS: [number, () => string][] = [
+  [680, () => t('Narrow')],
+  [860, () => t('Normal')],
+  [1040, () => t('Wide')],
+  [1280, () => t('Extra wide')],
+  [2400, () => t('Full window')]
 ]
 
 const PAGE_SIZES: Settings['pdfPageSize'][] = ['A4', 'Letter', 'Legal', 'A3', 'A5']
@@ -30,6 +31,13 @@ function fontSuggestions(platform: Platform, mono: boolean): string[] {
 }
 
 let open: { close(): void } | null = null
+
+/** Rebuilds the open dialog, e.g. after the language changed. */
+export function refreshPreferences(ctx: PreferencesContext): void {
+  if (!open) return
+  open.close()
+  openPreferences(ctx)
+}
 
 export function openPreferences(ctx: PreferencesContext): void {
   if (open) return
@@ -55,7 +63,7 @@ export function openPreferences(ctx: PreferencesContext): void {
       options.map(([v, text]) => h('option', { text, attrs: { value: String(v), selected: v === value } }))
     )
     if (!options.some(([v]) => v === value)) {
-      el.prepend(h('option', { text: `Custom (${value})`, attrs: { value: String(value), selected: true } }))
+      el.prepend(h('option', { text: t('Custom ({0})', value), attrs: { value: String(value), selected: true } }))
     }
     el.addEventListener('change', () => onChange((typeof value === 'number' ? Number(el.value) : el.value) as T))
     return el
@@ -86,10 +94,10 @@ export function openPreferences(ctx: PreferencesContext): void {
   const themes = [...BUILTIN_THEMES, ...ctx.themes()]
   const themeSelect = select<string>(
     s.theme,
-    themes.map((t) => [t.id, t.builtin ? t.name : `${t.name} (custom)`]),
+    themes.map((th) => [th.id, `${th.builtin ? t(th.name) : th.name} (${th.dark ? t('dark') : t('light')})`]),
     (v) => apply({ theme: v })
   )
-  const themesFolder = h('button', { class: 'btn btn-small', text: 'Open Themes Folder', attrs: { type: 'button' }, on: { click: () => void window.mypora.openThemesFolder() } })
+  const themesFolder = h('button', { class: 'btn btn-small', text: t('Open Themes Folder…'), attrs: { type: 'button' }, on: { click: () => void window.mypora.openThemesFolder() } })
 
   const fontSize = h('input', { class: 'ui-input ui-input-num', attrs: { type: 'number', min: 10, max: 32, step: 1 } })
   fontSize.value = String(s.fontSize)
@@ -99,10 +107,24 @@ export function openPreferences(ctx: PreferencesContext): void {
     else fontSize.value = String(ctx.settings().fontSize)
   })
 
-  const width = select<number>(s.lineWidth, WIDTHS, (v) => apply({ lineWidth: v }))
+  const width = select<number>(s.lineWidth, WIDTHS.map(([w, name]) => [w, name()]), (v) => apply({ lineWidth: v }))
 
   // Diagrams -------------------------------------------------------------------
-  const plantuml = text('plantumlServer', DEFAULT_SETTINGS.plantumlServer, undefined, (v) => (v && !/^https?:\/\/\S+$/.test(v) ? 'The PlantUML server must be an http(s) URL.' : null))
+  const plantuml = text('plantumlServer', DEFAULT_SETTINGS.plantumlServer, undefined, (v) => (v && !/^https?:\/\/\S+$/.test(v) ? t('The PlantUML server must be an http(s) URL.') : null))
+
+  const plantumlConsent = select<RemoteConsent>(
+    s.plantumlConsent,
+    [
+      ['ask', t('Ask before sending')],
+      ['allow', t('Always allow')],
+      ['deny', t('Never send')]
+    ],
+    (v) => apply({ plantumlConsent: v })
+  )
+  plantumlConsent.dataset.setting = 'plantumlConsent'
+
+  const language = select<LanguageSetting>(s.language, [['auto', t('Same as the system')], ['en', LANGUAGE_NAMES.en], ['es', LANGUAGE_NAMES.es]], (v) => apply({ language: v }))
+  language.dataset.setting = 'language'
 
   const pageSize = select<Settings['pdfPageSize']>(
     s.pdfPageSize,
@@ -113,38 +135,39 @@ export function openPreferences(ctx: PreferencesContext): void {
   const section = (title: string, children: (HTMLElement | null)[]): HTMLElement => h('section', { class: 'pref-section' }, [h('h3', { text: title }), ...children])
 
   const body = h('div', { class: 'pref-body' }, [
-    section('Appearance', [
-      field('Theme', h('span', { class: 'pref-row' }, [themeSelect, themesFolder]), 'Put .css files in the themes folder to add your own themes.'),
-      field('Font size', h('span', { class: 'pref-row' }, [fontSize, h('span', { class: 'ui-hint', text: 'px' })])),
-      field('Line width', width),
-      field('Text font', text('editorFont', 'Theme default', fontSuggestions(ctx.platform, false))),
-      field('Code font', text('codeFont', 'Theme default', fontSuggestions(ctx.platform, true)))
+    section(t('Language'), [field(t('Interface language'), language)]),
+    section(t('Appearance'), [
+      field(t('Theme'), h('span', { class: 'pref-row' }, [themeSelect, themesFolder]), t('Put .css files in the themes folder to add your own themes.')),
+      field(t('Font size'), h('span', { class: 'pref-row' }, [fontSize, h('span', { class: 'ui-hint', text: 'px' })])),
+      field(t('Line width'), width),
+      field(t('Text font'), text('editorFont', t('Theme default'), fontSuggestions(ctx.platform, false))),
+      field(t('Code font'), text('codeFont', t('Theme default'), fontSuggestions(ctx.platform, true)))
     ]),
-    section('Editor', [
-      toggle('autoSave', 'Save automatically', 'Saves files that already exist on disk while you type and when the window loses focus.'),
-      toggle('spellcheck', 'Check spelling while typing'),
-      toggle('autoPairBrackets', 'Auto-pair brackets and quotes'),
-      toggle('autoPairMarkdown', 'Auto-pair Markdown symbols', 'Typing *, _ or ` inserts the closing symbol too.'),
-      toggle('pasteRichTextAsMarkdown', 'Convert rich text to Markdown when pasting', 'Otherwise only the plain text is pasted.')
+    section(t('Editor'), [
+      toggle('autoSave', t('Save automatically'), t('Once a document has been saved for the first time, changes are saved while you type.')),
+      toggle('spellcheck', t('Check spelling while typing')),
+      toggle('autoPairBrackets', t('Close brackets and quotes automatically')),
+      toggle('autoPairMarkdown', t('Close Markdown symbols automatically'), t('Typing *, _ or ` inserts the closing symbol too.')),
+      toggle('pasteRichTextAsMarkdown', t('Keep formatting when pasting'), t('Bold, headings, lists and links copied from the web or Word are kept. Otherwise only the plain text is pasted.'))
     ]),
-    section('Images', [
-      field('Copy pasted images to', text('imageFolder', './assets'), 'Relative to the document’s folder. ${filename} is replaced with the document name, e.g. ./${filename}.assets'),
+    section(t('Images'), [
+      field(t('Folder for images'), text('imageFolder', './assets'), t('Images you insert are copied here, next to your document. ${filename} is replaced with the document name, e.g. ./${filename}.assets')),
     ]),
-    section('Diagrams', [
-      toggle('enableRemoteDiagrams', 'Render PlantUML diagrams with a server', 'Mermaid, Graphviz, flowchart.js, ECharts, Markmap and ABC notation always render offline.'),
-      field('PlantUML server', plantuml)
+    section(t('Diagrams'), [
+      field(t('PlantUML diagrams'), plantumlConsent, t('They are drawn by an external server, which receives the text of the diagram. All other diagrams are drawn on this computer.')),
+      field(t('PlantUML server'), plantuml)
     ]),
-    section('Files', [toggle('showAllFiles', 'Show all files in the sidebar', 'By default only Markdown files are listed.'), toggle('showHiddenFiles', 'Show hidden files and folders')]),
-    section('Export', [field('PDF page size', pageSize)])
+    section(t('Files'), [toggle('showAllFiles', t('Show all files in the sidebar'), t('Normally only documents Mypora can edit are listed.')), toggle('showHiddenFiles', t('Show hidden files and folders'))]),
+    section(t('Export'), [field(t('PDF page size'), pageSize)])
   ])
 
   const header = h('div', { class: 'pref-header' }, [
-    h('h2', { class: 'ui-dialog-title', text: 'Settings' }),
-    h('button', { class: 'btn primary', text: 'Done', attrs: { type: 'button' }, on: { click: () => modal.close() } })
+    h('h2', { class: 'ui-dialog-title', text: t('Settings') }),
+    h('button', { class: 'btn primary', text: t('Done'), attrs: { type: 'button' }, on: { click: () => modal.close() } })
   ])
   const modal = showModal([header, body], {
     className: 'ui-preferences',
-    label: 'Settings',
+    label: t('Settings'),
     onClose: () => {
       // Commit a text field that still has focus.
       const active = document.activeElement

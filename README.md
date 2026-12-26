@@ -9,11 +9,16 @@ A seamless live-preview Markdown editor for macOS and Windows. You write in a si
 
 ## Features
 
+**Easy to start**
+
+- **Format bar** with the everyday formatting, a link dialog and a PDF button: no Markdown needed.
+- **Welcome document** on first launch, and an interface in English and Spanish (it follows the system; change it in Settings).
+
 **Writing**
 
 - **Live preview in place.** Headings, emphasis, links, images, lists, tables, math and diagrams render while you edit. Moving the cursor into an element reveals its Markdown. Press <kbd>⌘/</kbd> (<kbd>Ctrl+/</kbd>) to switch to plain source code mode.
-- **Visual table editing.** <kbd>Tab</kbd> moves between cells. The Paragraph › Table Editing menu inserts and deletes rows and columns, sets column alignment and tidies the source. A size picker inserts new tables.
-- **Smart editing.** Lists, quotes and callouts continue on <kbd>Enter</kbd>, and <kbd>Tab</kbd> / <kbd>Shift+Tab</kbd> indent and outdent list items. Brackets auto-pair; Markdown markers can too (Settings). The Format and Paragraph menus have shortcuts for everything.
+- **Visual table editing.** <kbd>Tab</kbd> moves between cells. The Insert › Edit Table menu inserts and deletes rows and columns, sets column alignment and tidies the source. A size picker inserts new tables.
+- **Smart editing.** Lists, quotes and callouts continue on <kbd>Enter</kbd>, and <kbd>Tab</kbd> / <kbd>Shift+Tab</kbd> indent and outdent list items. Brackets auto-pair; Markdown markers can too (Settings). The Format, Paragraph and Insert menus have shortcuts for everything.
 - **Images.** Pasted or dropped images are copied into `./assets` (configurable) and linked with relative paths.
 - **Paste from the web.** Rich text is converted to Markdown when you paste. <kbd>⌘⇧V</kbd> pastes plain text.
 - **Focus and typewriter modes**, find and replace, spell checking, and an optional auto-save.
@@ -29,7 +34,7 @@ A seamless live-preview Markdown editor for macOS and Windows. You write in a si
 - **Diagrams** from fenced code blocks:
   - [Mermaid](https://mermaid.js.org): flowcharts, sequence, class, state, ER, Gantt, pie, mind maps, timelines and more.
   - Graphviz (`dot`), [flowchart.js](https://flowchart.js.org), [ECharts](https://echarts.apache.org) (JSON options), [Markmap](https://markmap.js.org) mind maps and [ABC](https://abcnotation.com) music notation.
-  - PlantUML, rendered by a PlantUML server (plantuml.com by default). You can set your own server or turn remote diagrams off in Settings.
+  - PlantUML, rendered by a PlantUML server (plantuml.com by default). Nothing is sent until you allow it, for one document or always. You can set your own server or turn it off in Settings.
 - **Syntax highlighting** for over 100 languages, with a copy button on every code block.
 - **HTML.** Inline and block HTML render in place, including `<details>`, `<kbd>`, `<video>`, `<audio>` and `<iframe>` embeds, and HTML that wraps Markdown. Scripts, forms and styles that could break the editor are removed.
 
@@ -75,7 +80,7 @@ The **portable** Windows build runs without installation. It keeps its settings 
 
 **Unsigned builds.** Unless you sign them (see [Code signing](#code-signing-and-notarization)), the apps show a warning the first time they run:
 
-- **macOS** builds are ad-hoc signed, so macOS says it can't verify the developer. Right-click the app, choose **Open**, then **Open** again. Alternatively, allow it under **System Settings › Privacy & Security › Open Anyway**.
+- **macOS** builds are ad-hoc signed, so macOS says it can't verify the developer. On macOS 15 and later, allow it under **System Settings › Privacy & Security › Open Anyway**. On earlier versions, right-click the app, choose **Open**, then **Open** again.
 - **Windows** SmartScreen may say "Windows protected your PC". Click **More info › Run anyway**.
 
 ## Keyboard shortcuts
@@ -105,11 +110,11 @@ The **portable** Windows build runs without installation. It keeps its settings 
 | Export PDF | ⌘⌥E | Ctrl+Alt+E |
 | Print | ⌘P | Ctrl+P |
 
-In the app, **Help › Keyboard Shortcuts** opens the Markdown Reference, which ends with this table.
+In the app, **Help › Keyboard Shortcuts** shows this table.
 
 ## Custom themes
 
-**Themes › Open Theme Folder…** opens the folder Mypora loads `.css` themes from. It also writes an `example.css.txt` there to start from. Themes are reloaded when their files change. A theme mostly overrides CSS variables such as `--bg`, `--fg`, `--accent`, `--link`, `--font-body` and `--code-bg` (see [`vars.css`](src/renderer/src/styles/vars.css) for the full list). It can also add any other CSS rules.
+**Themes › Open Themes Folder…** opens the folder Mypora loads `.css` themes from. It also writes an `example.css.txt` there to start from. Themes are reloaded when their files change. A theme mostly overrides CSS variables such as `--bg`, `--fg`, `--accent`, `--link`, `--font-body` and `--code-bg` (see [`vars.css`](src/renderer/src/styles/vars.css) for the full list). It can also add any other CSS rules.
 
 - A theme is treated as **dark** if its file name contains "dark" or "night", or its first lines contain an `@dark` comment. An `@light` comment forces light. Dark themes get matching diagram and code colours.
 - To build on a built-in theme, put a comment like `/* @base nord */` at the top. Dark custom themes without a base build on Night.
@@ -130,6 +135,7 @@ The project uses Electron with [electron-vite](https://electron-vite.org), TypeS
 
 - **The editor** is [CodeMirror 6](https://codemirror.net) with a custom live-preview layer (`src/renderer/src/editor/livePreview`). The Markdown text stays the document. Decorations and widgets render it in place, and syntax is revealed around the selection.
 - **Export, print and clipboard HTML** use [markdown-it](https://github.com/markdown-it/markdown-it) with the same renderers (`src/renderer/src/render`).
+- **Translations** live in `src/shared/locales`, keyed by the English text; the bundled guides are in `resources/<language>`. A unit test checks that nothing is missing.
 - **`src/main`** holds the main process: windows, menus, file access, settings, themes and export to PDF. `src/preload` holds the IPC bridge.
 
 ## Building installers
@@ -159,4 +165,4 @@ When a Developer ID certificate is available, the app is signed with the hardene
 
 ## License
 
-[MIT](LICENSE)
+[MIT](LICENSE). The software and fonts it includes keep their own licenses: see **Help › Licenses** in the app. The page is generated on each build by [`scripts/third-party-licenses.ts`](scripts/third-party-licenses.ts), which stops the build if a package has no license text or one that hasn't been reviewed. Texts that npm packages leave out are in [`licenses`](licenses).

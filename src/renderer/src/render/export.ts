@@ -1,6 +1,8 @@
 import katexCss from 'katex/dist/katex.min.css?inline'
 import varsCss from '../styles/vars.css?inline'
 import contentCss from '../styles/content.css?inline'
+import { getLanguage, t } from '@shared/i18n'
+import type { RemoteConsent } from '@shared/types'
 import { escapeHtml } from '../editor/livePreview/shared'
 import { renderDiagram, type DiagramOptions } from './diagrams'
 import { fenceLanguages, highlightSync, loadHighlighters } from './highlight'
@@ -25,7 +27,7 @@ export interface ExportOptions {
   /** User overrides (font, size, width) appended after the theme. */
   userCss: string
   plantumlServer: string
-  enableRemote: boolean
+  remote: RemoteConsent
 }
 
 export interface ExportedDocument {
@@ -127,6 +129,11 @@ const DIAGRAM_NAMES: Record<string, string> = {
   math: 'Math'
 }
 
+/** True when exporting would need the PlantUML server. */
+export function usesPlantUml(source: string): boolean {
+  return renderMarkdown(source, { docPath: null, diagrams: true }).diagrams.some((d) => d.lang === 'plantuml' && d.code.trim())
+}
+
 export async function buildExportHtml(opts: ExportOptions): Promise<ExportedDocument> {
   await loadHighlighters(fenceLanguages(opts.source))
   const rendered = renderMarkdown(opts.source, {
@@ -138,13 +145,16 @@ export async function buildExportHtml(opts: ExportOptions): Promise<ExportedDocu
   })
 
   let html = rendered.html
-  const diagramOpts: DiagramOptions = { dark: opts.dark, plantumlServer: opts.plantumlServer, enableRemote: opts.enableRemote }
+  const diagramOpts: DiagramOptions = { dark: opts.dark, plantumlServer: opts.plantumlServer, remote: opts.remote }
   for (const d of rendered.diagrams) {
     const res = await renderDiagram(d.lang, d.code, diagramOpts)
     const cls = `md-diagram md-diagram-${d.lang}${res.invertInDark ? ' md-invert-dark' : ''}`
-    const body = res.error
-      ? `<div class="md-render-error"><strong>${escapeHtml(DIAGRAM_NAMES[d.lang] ?? d.lang)} error</strong><pre>${escapeHtml(res.error)}</pre></div>`
-      : res.html
+    // A diagram that may not be sent to the server is exported as its source.
+    const body = res.blocked
+      ? `<pre><code>${escapeHtml(d.code)}</code></pre>`
+      : res.error
+        ? `<div class="md-render-error"><strong>${escapeHtml(t('{0} error', DIAGRAM_NAMES[d.lang] ?? d.lang))}</strong><pre>${escapeHtml(res.error)}</pre></div>`
+        : res.html
     html = html.replace(d.slot, () => `<div class="${cls}">${body}</div>`)
   }
 
@@ -152,11 +162,11 @@ export async function buildExportHtml(opts: ExportOptions): Promise<ExportedDocu
   await inlineLocalMedia(parsed.body)
   html = parsed.body.innerHTML
 
-  const title = rendered.title || opts.fallbackTitle || 'Untitled'
+  const title = rendered.title || opts.fallbackTitle || t('Untitled')
   const styles = [varsCss, rendered.hasMath ? await inlineKatexCss() : '', contentCss, opts.themeCss, opts.userCss]
   const htmlClass = ['md-export', `md-target-${opts.target}`, opts.dark ? 'md-dark' : 'md-light'].join(' ')
   const doc = `<!DOCTYPE html>
-<html lang="en" class="${htmlClass}" data-theme="${escapeHtml(opts.themeId)}">
+<html lang="${getLanguage()}" class="${htmlClass}" data-theme="${escapeHtml(opts.themeId)}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">

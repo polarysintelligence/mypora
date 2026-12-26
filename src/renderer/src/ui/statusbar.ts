@@ -1,5 +1,6 @@
 import type { DocStats } from '../editor/stats'
-import { h, iconButton } from './dom'
+import { getLanguage, t } from '@shared/i18n'
+import { h, iconButton, localized, setButtonTitle } from './dom'
 
 export type CountMode = 'words' | 'characters' | 'lines' | 'minutes'
 
@@ -12,20 +13,24 @@ export interface StatusBarHost {
   setCountMode(mode: CountMode): void
 }
 
-function plural(n: number, one: string, many = `${one}s`): string {
-  return `${n.toLocaleString()} ${n === 1 ? one : many}`
+function number(n: number): string {
+  return n.toLocaleString(getLanguage())
 }
+
+const words = (n: number): string => (n === 1 ? t('1 word') : t('{0} words', number(n)))
+const characters = (n: number): string => (n === 1 ? t('1 character') : t('{0} characters', number(n)))
+const linesText = (n: number): string => (n === 1 ? t('1 line') : t('{0} lines', number(n)))
 
 function format(stats: DocStats, mode: CountMode): string {
   switch (mode) {
     case 'characters':
-      return plural(stats.characters, 'character')
+      return characters(stats.characters)
     case 'lines':
-      return plural(stats.lines, 'line')
+      return linesText(stats.lines)
     case 'minutes':
-      return `${stats.minutes} min read`
+      return t('{0} min read', number(stats.minutes))
     default:
-      return plural(stats.words, 'word')
+      return words(stats.words)
   }
 }
 
@@ -39,8 +44,8 @@ export class StatusBar {
   private selection: DocStats | null = null
 
   constructor(private readonly host: StatusBarHost) {
-    this.sidebarBtn = iconButton('sidebar', 'Toggle Sidebar', () => host.toggleSidebar(), 'status-btn')
-    this.sourceBtn = iconButton('source', 'Toggle Source Code Mode', () => host.toggleSource(), 'status-btn')
+    this.sidebarBtn = iconButton('sidebar', '', () => host.toggleSidebar(), 'status-btn')
+    this.sourceBtn = iconButton('source', '', () => host.toggleSource(), 'status-btn')
     this.info = h('span', { class: 'status-info' })
     this.count = h('button', {
       class: 'status-count',
@@ -57,7 +62,11 @@ export class StatusBar {
       h('div', { class: 'status-left' }, [this.sidebarBtn, this.sourceBtn]),
       h('div', { class: 'status-right' }, [this.info, this.count])
     ])
-    this.render()
+    localized(() => {
+      setButtonTitle(this.sidebarBtn, t('Show or hide the sidebar'))
+      setButtonTitle(this.sourceBtn, t('Show or hide the Markdown code'))
+      this.render()
+    })
   }
 
   setView(sidebar: boolean, source: boolean): void {
@@ -83,14 +92,9 @@ export class StatusBar {
     const mode = this.host.countMode()
     const s = this.stats
     const sel = this.selection
-    this.count.textContent = sel ? `${format(sel, mode)} selected` : format(s, mode)
-    const lines = [
-      `${plural(s.words, 'word')}`,
-      `${plural(s.characters, 'character')}`,
-      `${plural(s.lines, 'line')}`,
-      `Reading time: about ${plural(s.minutes, 'minute')}`
-    ]
-    if (sel) lines.unshift(`Selection: ${plural(sel.words, 'word')}, ${plural(sel.characters, 'character')}`, '')
-    this.count.title = `${lines.join('\n')}\n\nClick to change what is counted.`
+    this.count.textContent = sel ? t('{0} selected', format(sel, mode)) : format(s, mode)
+    const lines = [words(s.words), characters(s.characters), linesText(s.lines), s.minutes === 1 ? t('Reading time: about 1 minute') : t('Reading time: about {0} minutes', number(s.minutes))]
+    if (sel) lines.unshift(t('Selection: {0}', `${words(sel.words)}, ${characters(sel.characters)}`), '')
+    this.count.title = `${lines.join('\n')}\n\n${t('Click to change what is counted.')}`
   }
 }

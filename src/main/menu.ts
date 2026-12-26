@@ -1,8 +1,9 @@
 import { app, BrowserWindow, Menu, shell, type MenuItemConstructorOptions } from 'electron'
 import { basename } from 'node:path'
 import { BUILTIN_THEMES, type MenuCommand, type ThemeInfo } from '@shared/types'
+import { t } from '@shared/i18n'
 import { getStore } from './settings'
-import { createWindow, focusedContext, openMarkdownReference, openPath, sendCommand, type WindowContext } from './windows'
+import { createWindow, focusedContext, openGuide, openLicenses, openPath, sendCommand, type WindowContext } from './windows'
 import { openThemesFolder } from './themes'
 import { showOpenDialog, applySettingsPatch } from './ipc'
 
@@ -51,7 +52,8 @@ export function buildMenu(ctx?: WindowContext): void {
     sidebar: settings.sidebarVisible,
     focusMode: settings.focusMode,
     typewriterMode: settings.typewriterMode,
-    statusBar: settings.showStatusBar
+    statusBar: settings.showStatusBar,
+    toolbar: settings.showToolbar
   }
 
   const recent: MenuItemConstructorOptions[] = store.recent.length
@@ -59,21 +61,21 @@ export function buildMenu(ctx?: WindowContext): void {
         ...store.recent.map((p) => ({ label: basename(p), sublabel: p, toolTip: p, click: () => void openPath(p) })),
         { type: 'separator' as const },
         {
-          label: 'Clear Items',
+          label: t('Clear Items'),
           click: () => {
             store.clearRecent()
             buildMenu()
           }
         }
       ]
-    : [{ label: 'No Recent Files', enabled: false }]
+    : [{ label: t('No Recent Files'), enabled: false }]
 
-  const themeItems: MenuItemConstructorOptions[] = [...BUILTIN_THEMES, ...customThemes].map((t) => ({
-    id: `theme:${t.id}`,
-    label: t.name,
+  const themeItems: MenuItemConstructorOptions[] = [...BUILTIN_THEMES, ...customThemes].map((theme) => ({
+    id: `theme:${theme.id}`,
+    label: `${theme.builtin ? t(theme.name) : theme.name} (${theme.dark ? t('dark') : t('light')})`,
     type: 'radio' as const,
-    checked: settings.theme === t.id,
-    click: () => applySettingsPatch({ theme: t.id })
+    checked: settings.theme === theme.id,
+    click: () => applySettingsPatch({ theme: theme.id })
   }))
 
   const template: MenuItemConstructorOptions[] = []
@@ -82,222 +84,254 @@ export function buildMenu(ctx?: WindowContext): void {
     template.push({
       label: app.name,
       submenu: [
-        { role: 'about' },
+        { role: 'about', label: t('About Mypora') },
         { type: 'separator' },
-        cmd('Settings…', 'preferences', 'Cmd+,'),
+        cmd(t('Settings…'), 'preferences', 'Cmd+,'),
         { type: 'separator' },
-        { role: 'services' },
+        { role: 'services', label: t('Services') },
         { type: 'separator' },
-        { role: 'hide' },
-        { role: 'hideOthers' },
-        { role: 'unhide' },
+        { role: 'hide', label: t('Hide Mypora') },
+        { role: 'hideOthers', label: t('Hide Others') },
+        { role: 'unhide', label: t('Show All') },
         { type: 'separator' },
-        { role: 'quit' }
+        { role: 'quit', label: t('Quit Mypora') }
       ]
     })
   }
 
   template.push({
-    label: 'File',
+    label: t('File'),
     submenu: [
-      { label: 'New', accelerator: 'CmdOrCtrl+N', click: () => createWindow({}) },
-      { label: 'New Window', accelerator: 'CmdOrCtrl+Shift+N', click: () => createWindow({}) },
+      { label: t('New Document'), accelerator: 'CmdOrCtrl+N', click: () => createWindow({}) },
+      { label: t('New Window'), accelerator: 'CmdOrCtrl+Shift+N', click: () => createWindow({}) },
       { type: 'separator' },
-      { label: 'Open…', accelerator: 'CmdOrCtrl+O', click: (_i, win) => void showOpenDialog(win as BrowserWindow | undefined) },
-      cmd('Open Folder…', 'open-folder-in-sidebar', 'CmdOrCtrl+Shift+O'),
-      { label: 'Open Recent', submenu: recent },
+      { label: t('Open…'), accelerator: 'CmdOrCtrl+O', click: (_i, win) => void showOpenDialog(win as BrowserWindow | undefined) },
+      cmd(t('Open Folder…'), 'open-folder-in-sidebar', 'CmdOrCtrl+Shift+O'),
+      { label: t('Open Recent'), submenu: recent },
       { type: 'separator' },
-      cmd('Save', 'save', 'CmdOrCtrl+S'),
-      cmd('Save As…', 'save-as', 'CmdOrCtrl+Shift+S'),
-      cmd('Rename…', 'rename-file'),
-      cmd(isMac ? 'Reveal in Finder' : 'Show in Folder', 'reveal-file'),
-      cmd('Reload from Disk', 'reload-from-disk'),
+      cmd(t('Save'), 'save', 'CmdOrCtrl+S'),
+      cmd(t('Save As…'), 'save-as', 'CmdOrCtrl+Shift+S'),
+      cmd(t('Rename…'), 'rename-file'),
+      cmd(isMac ? t('Reveal in Finder') : t('Show in Folder'), 'reveal-file'),
+      cmd(t('Reload from Disk'), 'reload-from-disk'),
       { type: 'separator' },
-      {
-        label: 'Export',
-        submenu: [cmd('HTML…', 'export-html'), cmd('PDF…', 'export-pdf', acc('Cmd+Alt+E', 'Ctrl+Alt+E'))]
-      },
-      cmd('Print…', 'print', 'CmdOrCtrl+P'),
+      cmd(t('Export as PDF…'), 'export-pdf', acc('Cmd+Alt+E', 'Ctrl+Alt+E')),
+      cmd(t('Export as Web Page (HTML)…'), 'export-html'),
+      cmd(t('Print…'), 'print', 'CmdOrCtrl+P'),
       { type: 'separator' },
-      ...(isMac ? [] : [cmd('Settings…', 'preferences', 'Ctrl+,'), { type: 'separator' as const }]),
-      { role: 'close', label: 'Close Window', accelerator: 'CmdOrCtrl+W' },
-      ...(isMac ? [] : [{ role: 'quit' as const, label: 'Exit' }])
+      ...(isMac ? [] : [cmd(t('Settings…'), 'preferences', 'Ctrl+,'), { type: 'separator' as const }]),
+      { role: 'close', label: t('Close Window'), accelerator: 'CmdOrCtrl+W' },
+      ...(isMac ? [] : [{ role: 'quit' as const, label: t('Exit') }])
     ]
   })
 
   template.push({
-    label: 'Edit',
+    label: t('Edit'),
     submenu: [
-      { role: 'undo' },
-      { role: 'redo', accelerator: acc('Cmd+Shift+Z', 'Ctrl+Y') },
+      { role: 'undo', label: t('Undo') },
+      { role: 'redo', label: t('Redo'), accelerator: acc('Cmd+Shift+Z', 'Ctrl+Y') },
       { type: 'separator' },
-      { role: 'cut' },
-      { role: 'copy' },
-      { role: 'paste' },
-      cmd('Paste as Plain Text', 'paste-plain', 'CmdOrCtrl+Shift+V'),
+      { role: 'cut', label: t('Cut') },
+      { role: 'copy', label: t('Copy') },
+      { role: 'paste', label: t('Paste') },
+      cmd(t('Paste Without Formatting'), 'paste-plain', 'CmdOrCtrl+Shift+V'),
       { type: 'separator' },
-      cmd('Copy as Markdown', 'copy-markdown', 'CmdOrCtrl+Shift+C'),
-      cmd('Copy as HTML', 'copy-html'),
+      cmd(t('Copy as Markdown'), 'copy-markdown', 'CmdOrCtrl+Shift+C'),
+      cmd(t('Copy as HTML'), 'copy-html'),
       { type: 'separator' },
-      cmd('Select All', 'select-all', 'CmdOrCtrl+A'),
-      cmd('Select Line', 'select-line', 'CmdOrCtrl+L'),
-      cmd('Select Word', 'select-word', 'CmdOrCtrl+D'),
+      cmd(t('Select All'), 'select-all', 'CmdOrCtrl+A'),
+      cmd(t('Select Line'), 'select-line', 'CmdOrCtrl+L'),
+      cmd(t('Select Word'), 'select-word', 'CmdOrCtrl+D'),
       { type: 'separator' },
-      cmd('Find…', 'find', 'CmdOrCtrl+F'),
-      cmd('Find Next', 'find-next', acc('Cmd+G', 'F3')),
-      cmd('Find Previous', 'find-prev', acc('Cmd+Shift+G', 'Shift+F3')),
-      cmd('Replace…', 'replace', acc('Cmd+Alt+F', 'Ctrl+H')),
+      cmd(t('Find…'), 'find', 'CmdOrCtrl+F'),
+      cmd(t('Find Next'), 'find-next', acc('Cmd+G', 'F3')),
+      cmd(t('Find Previous'), 'find-prev', acc('Cmd+Shift+G', 'Shift+F3')),
+      cmd(t('Replace…'), 'replace', acc('Cmd+Alt+F', 'Ctrl+H')),
       ...(isMac
         ? [
             { type: 'separator' as const },
-            { label: 'Speech', submenu: [{ role: 'startSpeaking' as const }, { role: 'stopSpeaking' as const }] }
+            {
+              label: t('Speech'),
+              submenu: [
+                { role: 'startSpeaking' as const, label: t('Start Speaking') },
+                { role: 'stopSpeaking' as const, label: t('Stop Speaking') }
+              ]
+            }
           ]
         : [])
     ]
   })
 
   template.push({
-    label: 'Paragraph',
+    label: t('Format'),
     submenu: [
-      cmd('Heading 1', 'heading-1', 'CmdOrCtrl+1'),
-      cmd('Heading 2', 'heading-2', 'CmdOrCtrl+2'),
-      cmd('Heading 3', 'heading-3', 'CmdOrCtrl+3'),
-      cmd('Heading 4', 'heading-4', 'CmdOrCtrl+4'),
-      cmd('Heading 5', 'heading-5', 'CmdOrCtrl+5'),
-      cmd('Heading 6', 'heading-6', 'CmdOrCtrl+6'),
+      cmd(t('Bold'), 'bold', 'CmdOrCtrl+B'),
+      cmd(t('Italic'), 'italic', 'CmdOrCtrl+I'),
+      cmd(t('Underline'), 'underline', 'CmdOrCtrl+U'),
+      cmd(t('Strikethrough'), 'strike', acc('Ctrl+Shift+`', 'Alt+Shift+5')),
+      cmd(t('Highlight'), 'highlight', 'CmdOrCtrl+Shift+H'),
+      cmd(t('Superscript'), 'superscript'),
+      cmd(t('Subscript'), 'subscript'),
+      cmd(t('Inline Code'), 'inline-code', acc('Ctrl+`', 'Ctrl+Shift+`')),
       { type: 'separator' },
-      cmd('Paragraph', 'paragraph', 'CmdOrCtrl+0'),
-      cmd('Increase Heading Level', 'heading-up', 'CmdOrCtrl+='),
-      cmd('Decrease Heading Level', 'heading-down', 'CmdOrCtrl+-'),
+      cmd(t('Clear Format'), 'clear-format', 'CmdOrCtrl+\\')
+    ]
+  })
+
+  template.push({
+    label: t('Paragraph'),
+    submenu: [
+      cmd(t('Normal Text'), 'paragraph', 'CmdOrCtrl+0'),
+      cmd(t('Heading 1'), 'heading-1', 'CmdOrCtrl+1'),
+      cmd(t('Heading 2'), 'heading-2', 'CmdOrCtrl+2'),
+      cmd(t('Heading 3'), 'heading-3', 'CmdOrCtrl+3'),
+      cmd(t('Heading 4'), 'heading-4', 'CmdOrCtrl+4'),
+      cmd(t('Heading 5'), 'heading-5', 'CmdOrCtrl+5'),
+      cmd(t('Heading 6'), 'heading-6', 'CmdOrCtrl+6'),
       { type: 'separator' },
-      cmd('Table', 'insert-table', acc('Cmd+Alt+T', 'Ctrl+T')),
+      cmd(t('Increase Heading Level'), 'heading-up', 'CmdOrCtrl+='),
+      cmd(t('Decrease Heading Level'), 'heading-down', 'CmdOrCtrl+-'),
+      { type: 'separator' },
+      cmd(t('Bulleted List'), 'bullet-list', acc('Cmd+Alt+U', 'Ctrl+Shift+]')),
+      cmd(t('Numbered List'), 'ordered-list', acc('Cmd+Alt+O', 'Ctrl+Shift+[')),
+      cmd(t('Task List'), 'task-list', acc('Cmd+Alt+X', 'Ctrl+Shift+X')),
+      { type: 'separator' },
+      cmd(t('Quote'), 'quote', acc('Cmd+Alt+Q', 'Ctrl+Shift+Q'))
+    ]
+  })
+
+  template.push({
+    label: t('Insert'),
+    submenu: [
+      cmd(t('Link…'), 'link', 'CmdOrCtrl+K'),
+      cmd(t('Image…'), 'image-local', acc('Ctrl+Cmd+I', 'Ctrl+Shift+I')),
+      cmd(t('Table…'), 'insert-table', acc('Cmd+Alt+T', 'Ctrl+T')),
       {
-        label: 'Table Editing',
+        label: t('Edit Table'),
         submenu: [
-          cmd('Insert Row Above', 'table-row-above', acc('Cmd+Alt+Up', 'Ctrl+Alt+Up')),
-          cmd('Insert Row Below', 'table-row-below', acc('Cmd+Alt+Down', 'Ctrl+Alt+Down')),
-          cmd('Insert Column Left', 'table-col-left', acc('Cmd+Alt+Left', 'Ctrl+Alt+Left')),
-          cmd('Insert Column Right', 'table-col-right', acc('Cmd+Alt+Right', 'Ctrl+Alt+Right')),
+          cmd(t('Insert Row Above'), 'table-row-above', acc('Cmd+Alt+Up', 'Ctrl+Alt+Up')),
+          cmd(t('Insert Row Below'), 'table-row-below', acc('Cmd+Alt+Down', 'Ctrl+Alt+Down')),
+          cmd(t('Insert Column Left'), 'table-col-left', acc('Cmd+Alt+Left', 'Ctrl+Alt+Left')),
+          cmd(t('Insert Column Right'), 'table-col-right', acc('Cmd+Alt+Right', 'Ctrl+Alt+Right')),
           { type: 'separator' },
-          cmd('Delete Row', 'table-delete-row', acc('Cmd+Alt+Backspace', 'Ctrl+Alt+Backspace')),
-          cmd('Delete Column', 'table-delete-col'),
+          cmd(t('Delete Row'), 'table-delete-row', acc('Cmd+Alt+Backspace', 'Ctrl+Alt+Backspace')),
+          cmd(t('Delete Column'), 'table-delete-col'),
           { type: 'separator' },
-          cmd('Align Left', 'table-align-left'),
-          cmd('Align Center', 'table-align-center'),
-          cmd('Align Right', 'table-align-right'),
+          cmd(t('Align Left'), 'table-align-left'),
+          cmd(t('Align Center'), 'table-align-center'),
+          cmd(t('Align Right'), 'table-align-right'),
           { type: 'separator' },
-          cmd('Tidy Up Source', 'table-format'),
-          cmd('Delete Table', 'table-delete')
+          cmd(t('Tidy Up Source'), 'table-format'),
+          cmd(t('Delete Table'), 'table-delete')
         ]
       },
-      cmd('Code Fences', 'code-block', acc('Cmd+Alt+C', 'Ctrl+Shift+K')),
-      cmd('Math Block', 'math-block', acc('Cmd+Alt+B', 'Ctrl+Shift+M')),
       { type: 'separator' },
-      cmd('Quote', 'quote', acc('Cmd+Alt+Q', 'Ctrl+Shift+Q')),
-      cmd('Ordered List', 'ordered-list', acc('Cmd+Alt+O', 'Ctrl+Shift+[')),
-      cmd('Unordered List', 'bullet-list', acc('Cmd+Alt+U', 'Ctrl+Shift+]')),
-      cmd('Task List', 'task-list', acc('Cmd+Alt+X', 'Ctrl+Shift+X')),
-      { type: 'separator' },
+      cmd(t('Horizontal Line'), 'hr'),
+      cmd(t('Footnote'), 'footnote', acc('Cmd+Alt+R', 'Ctrl+Alt+R')),
+      cmd(t('Table of Contents'), 'toc'),
       {
-        label: 'Callout',
+        label: t('Callout Box'),
         submenu: [
-          cmd('Note', 'callout-note'),
-          cmd('Tip', 'callout-tip'),
-          cmd('Important', 'callout-important'),
-          cmd('Warning', 'callout-warning'),
-          cmd('Caution', 'callout-caution')
+          cmd(t('Note'), 'callout-note'),
+          cmd(t('Tip'), 'callout-tip'),
+          cmd(t('Important'), 'callout-important'),
+          cmd(t('Warning'), 'callout-warning'),
+          cmd(t('Caution'), 'callout-caution')
         ]
       },
+      { type: 'separator' },
+      cmd(t('Inline Formula'), 'inline-math', 'Ctrl+M'),
+      cmd(t('Formula Block'), 'math-block', acc('Cmd+Alt+B', 'Ctrl+Shift+M')),
+      cmd(t('Code Block'), 'code-block', acc('Cmd+Alt+C', 'Ctrl+Shift+K')),
       {
-        label: 'Diagram',
+        label: t('Diagram'),
         submenu: [
-          cmd('Flowchart (Mermaid)', 'diagram-flowchart'),
-          cmd('Sequence Diagram (Mermaid)', 'diagram-sequence'),
-          cmd('Class Diagram (Mermaid)', 'diagram-class'),
-          cmd('State Diagram (Mermaid)', 'diagram-state'),
-          cmd('Gantt Chart (Mermaid)', 'diagram-gantt'),
-          cmd('Pie Chart (Mermaid)', 'diagram-pie'),
-          cmd('Mind Map (Mermaid)', 'diagram-mindmap'),
+          cmd(`${t('Flowchart')} (Mermaid)`, 'diagram-flowchart'),
+          cmd(`${t('Sequence Diagram')} (Mermaid)`, 'diagram-sequence'),
+          cmd(`${t('Class Diagram')} (Mermaid)`, 'diagram-class'),
+          cmd(`${t('State Diagram')} (Mermaid)`, 'diagram-state'),
+          cmd(`${t('Gantt Chart')} (Mermaid)`, 'diagram-gantt'),
+          cmd(`${t('Pie Chart')} (Mermaid)`, 'diagram-pie'),
+          cmd(`${t('Mind Map')} (Mermaid)`, 'diagram-mindmap'),
           cmd('Graphviz (DOT)', 'diagram-graphviz')
         ]
       },
-      cmd('Link Reference / Footnote', 'footnote', acc('Cmd+Alt+R', 'Ctrl+Alt+R')),
-      cmd('Horizontal Line', 'hr'),
-      cmd('Table of Contents', 'toc'),
-      cmd('YAML Front Matter', 'front-matter')
+      cmd(t('Document Properties (YAML)'), 'front-matter')
     ]
   })
 
   template.push({
-    label: 'Format',
+    label: t('View'),
     submenu: [
-      cmd('Strong', 'bold', 'CmdOrCtrl+B'),
-      cmd('Emphasis', 'italic', 'CmdOrCtrl+I'),
-      cmd('Underline', 'underline', 'CmdOrCtrl+U'),
-      cmd('Code', 'inline-code', acc('Ctrl+`', 'Ctrl+Shift+`')),
-      cmd('Strikethrough', 'strike', acc('Ctrl+Shift+`', 'Alt+Shift+5')),
-      cmd('Highlight', 'highlight', 'CmdOrCtrl+Shift+H'),
-      cmd('Superscript', 'superscript'),
-      cmd('Subscript', 'subscript'),
-      cmd('Inline Math', 'inline-math', 'Ctrl+M'),
+      check('toggle-toolbar', t('Format Bar'), undefined, view.toolbar),
+      check('toggle-sidebar', t('Sidebar'), 'CmdOrCtrl+Shift+L', view.sidebar),
+      cmd(t('Outline'), 'show-outline', acc('Ctrl+Cmd+1', 'Ctrl+Shift+1')),
+      cmd(t('Files'), 'show-files', acc('Ctrl+Cmd+3', 'Ctrl+Shift+3')),
+      check('toggle-statusbar', t('Status Bar'), undefined, view.statusBar),
       { type: 'separator' },
-      cmd('Hyperlink', 'link', 'CmdOrCtrl+K'),
-      cmd('Image…', 'image-local', acc('Ctrl+Cmd+I', 'Ctrl+Shift+I')),
+      check('toggle-focus', t('Focus Mode'), 'F8', view.focusMode),
+      check('toggle-typewriter', t('Typewriter Mode'), 'F9', view.typewriterMode),
+      check('toggle-source', t('Source Code Mode (Markdown)'), 'CmdOrCtrl+/', view.sourceMode),
       { type: 'separator' },
-      cmd('Clear Format', 'clear-format', 'CmdOrCtrl+\\')
+      cmd(t('Actual Size'), 'zoom-reset', 'CmdOrCtrl+Shift+9'),
+      cmd(t('Zoom In'), 'zoom-in', 'CmdOrCtrl+Shift+='),
+      cmd(t('Zoom Out'), 'zoom-out', 'CmdOrCtrl+Shift+-'),
+      { type: 'separator' },
+      { role: 'togglefullscreen', label: t('Full Screen'), accelerator: acc('Ctrl+Cmd+F', 'F11') }
     ]
   })
 
   template.push({
-    label: 'View',
-    submenu: [
-      check('toggle-source', 'Source Code Mode', 'CmdOrCtrl+/', view.sourceMode),
-      { type: 'separator' },
-      check('toggle-sidebar', 'Sidebar', 'CmdOrCtrl+Shift+L', view.sidebar),
-      cmd('Outline', 'show-outline', acc('Ctrl+Cmd+1', 'Ctrl+Shift+1')),
-      cmd('Files', 'show-files', acc('Ctrl+Cmd+3', 'Ctrl+Shift+3')),
-      { type: 'separator' },
-      check('toggle-focus', 'Focus Mode', 'F8', view.focusMode),
-      check('toggle-typewriter', 'Typewriter Mode', 'F9', view.typewriterMode),
-      { type: 'separator' },
-      check('toggle-statusbar', 'Status Bar', undefined, view.statusBar),
-      { type: 'separator' },
-      cmd('Actual Size', 'zoom-reset', 'CmdOrCtrl+Shift+9'),
-      cmd('Zoom In', 'zoom-in', 'CmdOrCtrl+Shift+='),
-      cmd('Zoom Out', 'zoom-out', 'CmdOrCtrl+Shift+-'),
-      { type: 'separator' },
-      { role: 'togglefullscreen', accelerator: acc('Ctrl+Cmd+F', 'F11') },
-      { type: 'separator' },
-      { role: 'toggleDevTools', accelerator: acc('Alt+Cmd+I', 'F12') },
-      ...(app.isPackaged ? [] : [{ role: 'forceReload' as const }])
-    ]
-  })
-
-  template.push({
-    label: 'Themes',
+    label: t('Themes'),
     submenu: [
       ...themeItems,
       { type: 'separator' },
-      { label: 'Open Theme Folder…', click: () => void openThemesFolder() }
+      { label: t('Open Themes Folder…'), click: () => void openThemesFolder() }
     ]
   })
 
   template.push({
     role: 'window',
+    label: t('Window'),
     submenu: isMac
-      ? [{ role: 'minimize' }, { role: 'zoom' }, { type: 'separator' }, { role: 'front' }]
-      : [{ role: 'minimize' }, { role: 'close' }]
+      ? [
+          { role: 'minimize', label: t('Minimize') },
+          { role: 'zoom', label: t('Zoom') },
+          { type: 'separator' },
+          { role: 'front', label: t('Bring All to Front') }
+        ]
+      : [
+          { role: 'minimize', label: t('Minimize') },
+          { role: 'close', label: t('Close Window') }
+        ]
   })
 
   template.push({
     role: 'help',
+    label: t('Help'),
     submenu: [
-      { label: 'Markdown Reference', click: () => void openMarkdownReference() },
-      { label: 'Keyboard Shortcuts', click: () => void openMarkdownReference() },
+      { id: 'help:welcome', label: t('Getting Started'), click: () => void openGuide('welcome') },
+      { id: 'help:shortcuts', label: t('Keyboard Shortcuts'), click: () => void openGuide('shortcuts') },
+      { id: 'help:reference', label: t('Markdown Reference'), click: () => void openGuide('reference') },
       { type: 'separator' },
-      { label: 'Mermaid Documentation', click: () => void shell.openExternal('https://mermaid.js.org/intro/') },
-      { label: 'KaTeX Supported Functions', click: () => void shell.openExternal('https://katex.org/docs/supported.html') },
-      ...(isMac ? [] : [{ type: 'separator' as const }, { role: 'about' as const, label: 'About Mypora' }])
+      {
+        label: t('Advanced'),
+        submenu: [
+          { label: t('Mermaid Documentation'), click: () => void shell.openExternal('https://mermaid.js.org/intro/') },
+          { label: t('KaTeX Supported Functions'), click: () => void shell.openExternal('https://katex.org/docs/supported.html') },
+          { type: 'separator' },
+          { role: 'toggleDevTools', label: t('Developer Tools'), accelerator: acc('Alt+Cmd+I', 'F12') },
+          ...(app.isPackaged ? [] : [{ role: 'forceReload' as const }])
+        ]
+      },
+      {
+        label: t('Licenses'),
+        submenu: [
+          { id: 'help:licenses', label: t('Mypora and Its Components'), click: () => openLicenses('licenses.html') },
+          { id: 'help:licenses-chromium', label: t('Electron and Chromium'), click: () => openLicenses('chromium-licenses.html') }
+        ]
+      },
+      ...(isMac ? [] : [{ type: 'separator' as const }, { role: 'about' as const, label: t('About Mypora') }])
     ]
   })
 
@@ -317,6 +351,7 @@ export function syncMenuChecks(ctx: WindowContext): void {
   set('toggle-focus', ctx.view.focusMode)
   set('toggle-typewriter', ctx.view.typewriterMode)
   set('toggle-statusbar', ctx.view.statusBar)
+  set('toggle-toolbar', ctx.view.toolbar)
 }
 
 export function syncThemeChecks(themeId: string): void {

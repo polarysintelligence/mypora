@@ -1,5 +1,5 @@
 import { app, net, protocol } from 'electron'
-import { extname, join, normalize, relative, isAbsolute } from 'node:path'
+import { dirname, extname, join, normalize, relative, isAbsolute } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { APP_HOST, APP_SCHEME, LOCAL_FILE_SCHEME } from '@shared/types'
 
@@ -115,6 +115,19 @@ async function serveFile(path: string, request: Request, extraHeaders?: Record<s
   }
 }
 
+/** Licenses of Chromium and everything in it, as shipped with Electron. */
+function chromiumLicensesPath(): string {
+  const name = 'LICENSES.chromium.html'
+  if (!app.isPackaged) return join(app.getAppPath(), 'node_modules', 'electron', 'dist', name)
+  return join(process.platform === 'darwin' ? process.resourcesPath : dirname(process.execPath), name)
+}
+
+export type LicensePage = 'licenses.html' | 'chromium-licenses.html'
+
+export function licensePageUrl(page: LicensePage): string {
+  return `${APP_SCHEME}://${APP_HOST}/${page}`
+}
+
 export function registerProtocolHandlers(): void {
   const rendererRoot = normalize(join(__dirname, '../renderer'))
 
@@ -123,6 +136,9 @@ export function registerProtocolHandlers(): void {
     if (url.host !== APP_HOST) return new Response('Not found', { status: 404 })
     let pathname = decodeURIComponent(url.pathname)
     if (pathname === '/' || pathname === '') pathname = '/index.html'
+    if (pathname === '/chromium-licenses.html') {
+      return serveFile(chromiumLicensesPath(), request, { 'Content-Security-Policy': CONTENT_SECURITY_POLICY })
+    }
     const full = normalize(join(rendererRoot, pathname))
     const rel = relative(rendererRoot, full)
     if (rel.startsWith('..') || isAbsolute(rel)) return new Response('Forbidden', { status: 403 })

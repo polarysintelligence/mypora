@@ -13,14 +13,16 @@ import {
   type Settings,
   type ViewState
 } from '@shared/types'
+import { t } from '@shared/i18n'
 import { getStore } from './settings'
+import { applyLanguage } from './language'
 import {
   broadcast,
   buildInitialPayload,
   contextFor,
   markContentWritten,
   openExternalSafely,
-  openMarkdownReference,
+  openGuide,
   openPath,
   resolveSaveRequest,
   setFolderWatch,
@@ -33,7 +35,7 @@ import {
 import { exists, listDirectory, readTextFile, saveImage, samePath, UserFacingError, validateFileName, writeTextFile } from './files'
 import { listCustomThemes, openThemesFolder, readCustomTheme } from './themes'
 import { exportDocument, printHtml } from './export'
-import { syncThemeChecks } from './menu'
+import { buildMenu, syncThemeChecks } from './menu'
 
 function ctxOf(e: IpcMainInvokeEvent | Electron.IpcMainEvent): WindowContext {
   const ctx = contextFor(e.sender.id)
@@ -45,17 +47,17 @@ function winOf(e: IpcMainInvokeEvent): BrowserWindow | null {
   return BrowserWindow.fromWebContents(e.sender)
 }
 
-const markdownFilters = [
-  { name: 'Markdown', extensions: MARKDOWN_EXTENSIONS },
-  { name: 'All Files', extensions: ['*'] }
+const markdownFilters = (): Electron.FileFilter[] => [
+  { name: t('Documents (Markdown and text)'), extensions: MARKDOWN_EXTENSIONS },
+  { name: t('All Files'), extensions: ['*'] }
 ]
 
 export async function showOpenDialog(win?: BrowserWindow | null): Promise<void> {
   const settings = getStore().settings
   const options: Electron.OpenDialogOptions = {
-    title: 'Open',
+    title: t('Open'),
     properties: ['openFile', 'multiSelections'],
-    filters: markdownFilters,
+    filters: markdownFilters(),
     defaultPath: settings.lastFolder ?? undefined
   }
   const res = win ? await dialog.showOpenDialog(win, options) : await dialog.showOpenDialog(options)
@@ -72,6 +74,10 @@ export function applySettingsPatch(patch: Partial<Settings>): Settings {
     session.defaultSession.setSpellCheckerEnabled(next.spellcheck)
   }
   if (patch.theme && patch.theme !== prev.theme) syncThemeChecks(next.theme)
+  if (next.language !== prev.language) {
+    applyLanguage()
+    buildMenu()
+  }
   broadcast('settings:changed', next)
   return next
 }
@@ -82,9 +88,9 @@ async function wrapUserError<T>(fn: () => Promise<T>): Promise<T> {
   } catch (err) {
     if (err instanceof UserFacingError) throw new Error(err.message)
     const e = err as NodeJS.ErrnoException
-    if (e.code === 'EACCES' || e.code === 'EPERM') throw new Error('Permission denied.')
-    if (e.code === 'ENOENT') throw new Error('The file or folder no longer exists.')
-    if (e.code === 'EEXIST') throw new Error('A file with that name already exists.')
+    if (e.code === 'EACCES' || e.code === 'EPERM') throw new Error(t('Permission denied.'))
+    if (e.code === 'ENOENT') throw new Error(t('The file or folder no longer exists.'))
+    if (e.code === 'EEXIST') throw new Error(t('A file with that name already exists.'))
     throw err
   }
 }
@@ -109,12 +115,12 @@ export function registerIpc(): void {
       if (!target || req.saveAs) {
         const settings = getStore().settings
         const baseDir = req.path ? dirname(req.path) : (settings.lastFolder ?? app.getPath('documents'))
-        let suggested = req.path ? basename(req.path) : (req.suggestedName || 'Untitled').replace(/[\\/:*?"<>|]/g, '-').slice(0, 120)
+        let suggested = req.path ? basename(req.path) : (req.suggestedName || t('Untitled')).replace(/[\\/:*?"<>|]/g, '-').slice(0, 120)
         if (!extname(suggested)) suggested += '.md'
         const options: Electron.SaveDialogOptions = {
-          title: req.saveAs ? 'Save As' : 'Save',
+          title: req.saveAs ? t('Save As') : t('Save'),
           defaultPath: join(baseDir, suggested),
-          filters: markdownFilters,
+          filters: markdownFilters(),
           properties: ['createDirectory', 'showOverwriteConfirmation']
         }
         const res = win ? await dialog.showSaveDialog(win, options) : await dialog.showSaveDialog(options)
@@ -157,7 +163,7 @@ export function registerIpc(): void {
   ipcMain.handle('dialog:open-folder', async (e) => {
     const win = winOf(e)
     const options: Electron.OpenDialogOptions = {
-      title: 'Open Folder',
+      title: t('Open Folder'),
       properties: ['openDirectory', 'createDirectory'],
       defaultPath: getStore().settings.lastFolder ?? undefined
     }
@@ -188,7 +194,7 @@ export function registerIpc(): void {
   ipcMain.handle('fs:create-folder', async (_e, dir: string, name: string) =>
     wrapUserError(async () => {
       const target = join(dir, validateFileName(name))
-      if (await exists(target)) throw new UserFacingError('A file or folder with that name already exists.')
+      if (await exists(target)) throw new UserFacingError(t('A file or folder with that name already exists.'))
       await mkdir(target)
       return target
     })
@@ -201,7 +207,7 @@ export function registerIpc(): void {
         await rename(path, target)
         return target
       }
-      if (await exists(target)) throw new UserFacingError('A file or folder with that name already exists.')
+      if (await exists(target)) throw new UserFacingError(t('A file or folder with that name already exists.'))
       await rename(path, target)
       return target
     })
@@ -215,9 +221,9 @@ export function registerIpc(): void {
   ipcMain.handle('dialog:pick-images', async (e) => {
     const win = winOf(e)
     const options: Electron.OpenDialogOptions = {
-      title: 'Insert Image',
+      title: t('Insert Image'),
       properties: ['openFile', 'multiSelections'],
-      filters: [{ name: 'Images', extensions: ['png', 'jpg', 'jpeg', 'gif', 'webp', 'svg', 'bmp', 'avif', 'ico'] }]
+      filters: [{ name: t('Images'), extensions: ['png', 'jpg', 'jpeg', 'gif', 'webp', 'svg', 'bmp', 'avif', 'ico'] }]
     }
     const res = win ? await dialog.showOpenDialog(win, options) : await dialog.showOpenDialog(options)
     return res.canceled ? [] : res.filePaths
@@ -280,5 +286,5 @@ export function registerIpc(): void {
     return level
   })
 
-  ipcMain.handle('help:reference', async () => openMarkdownReference())
+  ipcMain.handle('help:reference', async () => openGuide('reference'))
 }

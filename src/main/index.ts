@@ -5,6 +5,8 @@ import { registerProtocolHandlers, registerSchemesAsPrivileged } from './protoco
 import { registerIpc } from './ipc'
 import { buildMenu, setMenuCustomThemes, syncMenuChecks } from './menu'
 import { getStore } from './settings'
+import { applyLanguage } from './language'
+import { loadGuide } from './guides'
 import { broadcast, createWindow, focusedContext, openPath, setQuitting, setRecentListener, setViewStateListener } from './windows'
 import { listCustomThemes, watchThemes } from './themes'
 
@@ -98,6 +100,7 @@ if (!gotLock) {
   })
 
   void app.whenReady().then(async () => {
+    applyLanguage()
     registerProtocolHandlers()
     registerIpc()
     session.defaultSession.setSpellCheckerEnabled(getStore().settings.spellcheck)
@@ -125,6 +128,9 @@ if (!gotLock) {
     if (initial.length) {
       for (const p of initial) await openPath(p)
       if (BrowserWindow.getAllWindows().length === 0) createWindow({})
+    } else if (!getStore().settings.welcomeShown) {
+      getStore().updateSettings({ welcomeShown: true })
+      createWindow({ untitled: await loadGuide('welcome'), guide: true })
     } else {
       createWindow({})
     }

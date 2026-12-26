@@ -5,7 +5,8 @@ import { markdown, markdownLanguage } from '@codemirror/lang-markdown'
 import type { EditorView } from '@codemirror/view'
 import type { MenuCommand } from '../../src/shared/types'
 import { myporaMarkdownExtensions } from '../../src/renderer/src/editor/markdownExt'
-import { runEditorCommand } from '../../src/renderer/src/editor/commands'
+import { applyLink, linkTarget, normalizeLinkUrl, runEditorCommand } from '../../src/renderer/src/editor/commands'
+import { activeFormats } from '../../src/renderer/src/editor/activeFormats'
 
 // ‸ = cursor; «…» = selection.
 function parsed(state: EditorState): EditorState {
@@ -178,5 +179,46 @@ describe('inline formats', () => {
   })
   it('clears formatting', () => {
     expect(run('«**a** *b* ~~c~~ <u>d</u>»', 'clear-format')).toBe('«a b c d»')
+  })
+})
+
+describe('link dialog', () => {
+  const link = async (src: string, answer: { text: string; url: string } | 'remove'): Promise<string> => {
+    const view = mockView(src)
+    applyLink(view, await linkTarget(view), answer)
+    return view.state.doc.toString()
+  }
+
+  it('turns the selection or word into a link', async () => {
+    expect(await link('see «the site» now', { text: 'the site', url: 'example.com' })).toBe('see [the site](https://example.com) now')
+    expect(await link('see si‸te now', { text: 'site', url: 'https://a.org' })).toBe('see [site](https://a.org) now')
+    expect(await link('‸', { text: 'a [b]', url: 'https://a.org' })).toBe('[a \\[b\\]](https://a.org)')
+  })
+
+  it('edits and removes the link at the cursor', async () => {
+    const target = await linkTarget(mockView('a [**b** c‸](https://a.org) d'))
+    expect(target).toMatchObject({ text: '**b** c', url: 'https://a.org', existing: true })
+    expect(await link('a [**b** c‸](https://a.org) d', { text: '**b** c', url: 'https://b.org' })).toBe('a [**b** c](https://b.org) d')
+    expect(await link('a [**b** c‸](https://a.org) d', 'remove')).toBe('a **b** c d')
+  })
+
+  it('completes and escapes addresses', () => {
+    expect(normalizeLinkUrl('www.example.com/a b(c)')).toBe('www.example.com/a%20b%28c%29')
+    expect(normalizeLinkUrl('example.com/a')).toBe('https://example.com/a')
+    expect(normalizeLinkUrl('ana@example.com')).toBe('mailto:ana@example.com')
+    expect(normalizeLinkUrl('notes.md')).toBe('notes.md')
+    expect(normalizeLinkUrl('#tables')).toBe('#tables')
+  })
+})
+
+describe('active formats', () => {
+  const active = (src: string): string[] => [...activeFormats(mockView(src).state)].sort()
+  it('reports what the cursor is in', () => {
+    expect(active('pl‸ain')).toEqual([])
+    expect(active('## a **b‸b**')).toEqual(['bold', 'heading-2'])
+    expect(active('- [ ] ta‸sk')).toEqual(['task-list'])
+    expect(active('1. a\n   - b‸b')).toEqual(['bullet-list'])
+    expect(active('> a <u>b‸b</u>')).toEqual(['quote', 'underline'])
+    expect(active('«a **b**»')).toEqual([])
   })
 })

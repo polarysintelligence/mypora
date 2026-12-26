@@ -1,0 +1,3 @@
+NSDesktopFolderUsageDescription = "Mypora abre y guarda los documentos que elijas en tu Escritorio.";
+NSDocumentsFolderUsageDescription = "Mypora abre y guarda los documentos que elijas en Documentos.";
+NSDownloadsFolderUsageDescription = "Mypora abre y guarda los documentos que elijas en Descargas.";

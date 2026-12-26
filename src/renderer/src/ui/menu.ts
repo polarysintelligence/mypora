@@ -6,6 +6,7 @@ export interface MenuItem {
   disabled?: boolean
   danger?: boolean
   checked?: boolean
+  className?: string
 }
 
 export type MenuEntry = MenuItem | 'separator' | null | false
@@ -17,7 +18,7 @@ export function closePopupMenu(): void {
 }
 
 /** Shows a small popup menu at (x, y), or below `anchor` when given. */
-export function popupMenu(entries: MenuEntry[], at: { x: number; y: number } | HTMLElement): void {
+export function popupMenu(entries: MenuEntry[], at: { x: number; y: number } | HTMLElement, align: 'left' | 'right' = 'right'): void {
   current?.close()
   const items = entries.filter((e): e is MenuItem | 'separator' => !!e)
   while (items[0] === 'separator') items.shift()
@@ -38,7 +39,7 @@ export function popupMenu(entries: MenuEntry[], at: { x: number; y: number } | H
     const el = h(
       'div',
       {
-        class: `ui-menu-item${item.danger ? ' danger' : ''}${item.disabled ? ' disabled' : ''}`,
+        class: `ui-menu-item${item.danger ? ' danger' : ''}${item.disabled ? ' disabled' : ''}${item.className ? ` ${item.className}` : ''}`,
         attrs: { role: item.checked === undefined ? 'menuitem' : 'menuitemcheckbox', 'aria-checked': item.checked === undefined ? null : String(item.checked), 'aria-disabled': item.disabled ? 'true' : null, tabindex: -1 }
       },
       [h('span', { class: 'ui-menu-check', text: item.checked ? '✓' : '' }), h('span', { class: 'ui-menu-label', text: item.label })]
@@ -96,7 +97,7 @@ export function popupMenu(entries: MenuEntry[], at: { x: number; y: number } | H
   let y: number
   if (at instanceof HTMLElement) {
     const r = at.getBoundingClientRect()
-    x = r.right - rect.width
+    x = align === 'left' ? r.left : r.right - rect.width
     y = r.bottom + 4
     if (x < 4) x = r.left
   } else {

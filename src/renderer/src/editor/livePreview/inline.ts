@@ -1,3 +1,4 @@
+import { t } from '@shared/i18n'
 import { EditorSelection, EditorState, StateField, type Extension, type Line, type Range, type Text } from '@codemirror/state'
 import { Decoration, type DecorationSet, EditorView, ViewPlugin, type ViewUpdate, type WidgetType } from '@codemirror/view'
 import { syntaxTree } from '@codemirror/language'
@@ -118,7 +119,7 @@ function lineDeco(cls: string, style = ''): Decoration {
 
 export function linkTooltip(href: string, title = ''): string {
   if (!href) return title
-  return `${title ? title + '\n' : ''}${href}\n${MOD_KEY}+click to open`
+  return `${title ? title + '\n' : ''}${href}\n${t('{0}+click to open', MOD_KEY)}`
 }
 
 function linkMark(href: string, title: string, extraClass = ''): Decoration {
@@ -458,7 +459,7 @@ function footnoteReference(b: Builder, node: SyntaxNodeRef): void {
   const def = b.refs.footnotes.get(name)
   const revealed = b.rev(node.from, node.to)
   const cls = 'mp-footnote-ref' + (revealed ? ' mp-footnote-ref-src' : '') + (def === undefined ? ' mp-footnote-missing' : '')
-  const title = def !== undefined ? `${def.length > 300 ? def.slice(0, 300) + '…' : def}\n${MOD_KEY}+click to jump to the note` : 'Footnote is not defined'
+  const title = def !== undefined ? `${def.length > 300 ? def.slice(0, 300) + '…' : def}\n${t('{0}+click to jump to the note', MOD_KEY)}` : t('Footnote is not defined')
   b.out.push(Decoration.mark({ class: cls, attributes: { 'data-footnote': name, title } }).range(label.from, label.to))
   for (let c = n.firstChild; c; c = c.nextSibling) {
     if (c.name !== 'FootnoteMark') continue

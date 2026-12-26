@@ -1,6 +1,13 @@
+import type { Language, LanguageSetting } from './i18n'
+
 export type Platform = 'darwin' | 'win32' | 'linux'
 
+/** Whether PlantUML diagrams may be sent to the rendering server: ask first, always, or never. */
+export type RemoteConsent = 'ask' | 'allow' | 'deny'
+
 export interface Settings {
+  /** Interface language; `auto` follows the system. */
+  language: LanguageSetting
   theme: string
   fontSize: number
   lineWidth: number
@@ -9,6 +16,7 @@ export interface Settings {
   spellcheck: boolean
   autoSave: boolean
   showStatusBar: boolean
+  showToolbar: boolean
   sidebarVisible: boolean
   sidebarTab: 'files' | 'outline'
   sidebarWidth: number
@@ -20,15 +28,18 @@ export interface Settings {
   imageFolder: string
   pasteRichTextAsMarkdown: boolean
   plantumlServer: string
-  enableRemoteDiagrams: boolean
+  plantumlConsent: RemoteConsent
   pdfPageSize: 'A4' | 'Letter' | 'Legal' | 'A3' | 'A5'
   showHiddenFiles: boolean
   showAllFiles: boolean
   lastFolder: string | null
+  /** The welcome document was opened on first launch. */
+  welcomeShown: boolean
   windowBounds: { x?: number; y?: number; width: number; height: number } | null
 }
 
 export const DEFAULT_SETTINGS: Settings = {
+  language: 'auto',
   theme: 'github',
   fontSize: 16,
   lineWidth: 860,
@@ -37,6 +48,7 @@ export const DEFAULT_SETTINGS: Settings = {
   spellcheck: true,
   autoSave: false,
   showStatusBar: true,
+  showToolbar: true,
   sidebarVisible: false,
   sidebarTab: 'files',
   sidebarWidth: 260,
@@ -47,11 +59,12 @@ export const DEFAULT_SETTINGS: Settings = {
   imageFolder: './assets',
   pasteRichTextAsMarkdown: true,
   plantumlServer: 'https://www.plantuml.com/plantuml',
-  enableRemoteDiagrams: true,
+  plantumlConsent: 'ask',
   pdfPageSize: 'A4',
   showHiddenFiles: false,
   showAllFiles: false,
   lastFolder: null,
+  welcomeShown: false,
   windowBounds: null
 }
 
@@ -67,6 +80,8 @@ export interface InitialPayload {
   platform: Platform
   appVersion: string
   isDev: boolean
+  /** The language used when the setting is `auto`. */
+  systemLanguage: Language
   settings: Settings
   file: OpenedFile | null
   untitled: UntitledDocument | null
@@ -125,6 +140,7 @@ export interface ViewState {
   focusMode: boolean
   typewriterMode: boolean
   statusBar: boolean
+  toolbar: boolean
 }
 
 export interface SaveImageRequest {
@@ -237,6 +253,7 @@ export type MenuCommand =
   | 'toggle-focus'
   | 'toggle-typewriter'
   | 'toggle-statusbar'
+  | 'toggle-toolbar'
   | 'zoom-in'
   | 'zoom-out'
   | 'zoom-reset'

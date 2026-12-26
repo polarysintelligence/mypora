@@ -2,6 +2,7 @@ import { app, BrowserWindow, dialog } from 'electron'
 import { unlink, writeFile } from 'node:fs/promises'
 import { basename, dirname, extname, join } from 'node:path'
 import type { ExportRequest } from '@shared/types'
+import { t } from '@shared/i18n'
 import { getStore } from './settings'
 
 async function withHtmlWindow<T>(html: string, fn: (win: BrowserWindow) => Promise<T>, show = false): Promise<T> {
@@ -11,7 +12,7 @@ async function withHtmlWindow<T>(html: string, fn: (win: BrowserWindow) => Promi
     show,
     width: 900,
     height: 1100,
-    title: 'Print',
+    title: t('Print'),
     webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false, javascript: true }
   })
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
@@ -31,12 +32,12 @@ async function withHtmlWindow<T>(html: string, fn: (win: BrowserWindow) => Promi
 
 export async function exportDocument(parent: BrowserWindow | null, req: ExportRequest): Promise<string | null> {
   const ext = req.format === 'pdf' ? 'pdf' : 'html'
-  const baseName = req.docPath ? basename(req.docPath, extname(req.docPath)) : req.title.replace(/[\\/:*?"<>|]/g, '-') || 'Untitled'
+  const baseName = req.docPath ? basename(req.docPath, extname(req.docPath)) : req.title.replace(/[\\/:*?"<>|]/g, '-') || t('Untitled')
   const defaultDir = req.docPath ? dirname(req.docPath) : app.getPath('documents')
   const options = {
-    title: req.format === 'pdf' ? 'Export PDF' : 'Export HTML',
+    title: req.format === 'pdf' ? t('Export as PDF') : t('Export as Web Page (HTML)'),
     defaultPath: join(defaultDir, `${baseName}.${ext}`),
-    filters: req.format === 'pdf' ? [{ name: 'PDF', extensions: ['pdf'] }] : [{ name: 'HTML', extensions: ['html', 'htm'] }]
+    filters: req.format === 'pdf' ? [{ name: 'PDF', extensions: ['pdf'] }] : [{ name: t('Web page (HTML)'), extensions: ['html', 'htm'] }]
   }
   const result = parent ? await dialog.showSaveDialog(parent, options) : await dialog.showSaveDialog(options)
   if (result.canceled || !result.filePath) return null

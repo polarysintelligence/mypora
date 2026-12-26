@@ -1,3 +1,4 @@
+import { t } from '@shared/i18n'
 import { EditorSelection, type ChangeSpec, type EditorState, type Line, type SelectionRange } from '@codemirror/state'
 import type { EditorView } from '@codemirror/view'
 import { syntaxTree } from '@codemirror/language'
@@ -667,22 +668,35 @@ export function insertCallout(view: EditorView, type: string): boolean {
   return applyChanges(view, changes)
 }
 
-const DIAGRAMS: Record<string, [string, string[]]> = {
-  flowchart: ['mermaid', ['flowchart TD', '    A[Start] --> B{Is it working?}', '    B -->|Yes| C[Great]', '    B -->|No| D[Debug]', '    D --> B']],
-  sequence: ['mermaid', ['sequenceDiagram', '    participant A as Alice', '    participant B as Bob', '    A->>B: Hello Bob, how are you?', '    B-->>A: Great, thanks!']],
-  gantt: [
-    'mermaid',
-    ['gantt', '    title Project plan', '    dateFormat YYYY-MM-DD', '    section Design', '    Research :a1, 2025-01-06, 10d', '    Mockups  :after a1, 7d', '    section Build', '    Implementation :2025-01-27, 20d']
-  ],
-  class: ['mermaid', ['classDiagram', '    class Animal {', '        +String name', '        +eat()', '    }', '    class Dog {', '        +bark()', '    }', '    Animal <|-- Dog']],
-  state: ['mermaid', ['stateDiagram-v2', '    [*] --> Idle', '    Idle --> Running : start', '    Running --> Idle : stop', '    Running --> [*] : finish']],
-  pie: ['mermaid', ['pie title Favourite pets', '    "Dogs" : 45', '    "Cats" : 35', '    "Fish" : 20']],
-  mindmap: ['mermaid', ['mindmap', '  root((Mypora))', '    Markdown', '      Tables', '      Math', '    Diagrams', '      Mermaid', '      Graphviz']],
-  graphviz: ['dot', ['digraph G {', '  rankdir=LR;', '  node [shape=box, style=rounded];', '  Write -> Preview -> Export;', '}']]
+/** Starter diagrams, in the interface language. */
+function diagramTemplate(kind: string): [lang: string, body: string[]] | null {
+  switch (kind) {
+    case 'flowchart':
+      return ['mermaid', ['flowchart TD', `    A[${t('Start')}] --> B{${t('Is it ready?')}}`, `    B -->|${t('Yes')}| C[${t('Publish')}]`, `    B -->|${t('No')}| D[${t('Revise')}]`, '    D --> B']]
+    case 'sequence':
+      return ['mermaid', ['sequenceDiagram', '    participant A as Alice', '    participant B as Bob', `    A->>B: ${t('Hello Bob, how are you?')}`, `    B-->>A: ${t('Great, thanks!')}`]]
+    case 'gantt':
+      return [
+        'mermaid',
+        ['gantt', `    title ${t('Project plan')}`, '    dateFormat YYYY-MM-DD', `    section ${t('Design')}`, `    ${t('Research')} :a1, 2025-01-06, 10d`, `    ${t('Mockups')} :after a1, 7d`, `    section ${t('Build')}`, `    ${t('Implementation')} :2025-01-27, 20d`]
+      ]
+    case 'class':
+      return ['mermaid', ['classDiagram', '    class Animal {', '        +String name', '        +eat()', '    }', '    class Dog {', '        +bark()', '    }', '    Animal <|-- Dog']]
+    case 'state':
+      return ['mermaid', ['stateDiagram-v2', '    [*] --> Idle', '    Idle --> Running : start', '    Running --> Idle : stop', '    Running --> [*] : finish']]
+    case 'pie':
+      return ['mermaid', [`pie title ${t('Favourite pets')}`, `    "${t('Dogs')}" : 45`, `    "${t('Cats')}" : 35`, `    "${t('Fish')}" : 20`]]
+    case 'mindmap':
+      return ['mermaid', ['mindmap', `  root((${t('Main idea')}))`, `    ${t('First topic')}`, `      ${t('Detail')}`, `      ${t('Example')}`, `    ${t('Second topic')}`, `      ${t('Question')}`]]
+    case 'graphviz':
+      return ['dot', ['digraph G {', '  rankdir=LR;', '  node [shape=box, style=rounded];', '  Write -> Preview -> Export;', '}']]
+    default:
+      return null
+  }
 }
 
 export function insertDiagram(view: EditorView, kind: string): boolean {
-  const d = DIAGRAMS[kind]
+  const d = diagramTemplate(kind)
   if (!d || view.state.readOnly) return false
   const [lang, body] = d
   const lines = ['```' + lang, ...body, '```']
@@ -784,6 +798,56 @@ export async function insertLink(view: EditorView, image = false): Promise<boole
   return true
 }
 
+export interface LinkTarget {
+  from: number
+  to: number
+  text: string
+  url: string
+  /** The cursor is in a link already. */
+  existing: boolean
+}
+
+/** What the link dialog edits: the link at the cursor, or the selection/word to turn into one. */
+export async function linkTarget(view: EditorView): Promise<LinkTarget> {
+  const state = view.state
+  const { from, to, empty, head } = state.selection.main
+  const link = enclosingNode(state, from, to, 'Link')
+  const marks = link?.getChildren('LinkMark') ?? []
+  const urlNode = link?.getChild('URL')
+  if (link && urlNode && marks.length >= 2) {
+    const url = state.sliceDoc(urlNode.from, urlNode.to).replace(/^<(.*)>$/, '$1')
+    return { from: link.from, to: link.to, text: state.sliceDoc(marks[0].to, marks[1].from), url, existing: true }
+  }
+  const range = empty ? (state.wordAt(head) ?? { from, to }) : { from, to }
+  const text = state.sliceDoc(range.from, range.to).replace(/\n+/g, ' ')
+  // A selected address becomes the link's target as well as its text.
+  const url = URL_RE.test(text.trim()) ? text.trim() : await clipboardUrl()
+  return { from: range.from, to: range.to, text, url, existing: false }
+}
+
+/** Completes an address typed by hand (`example.com`, `ana@example.com`) and escapes it for Markdown. */
+export function normalizeLinkUrl(input: string): string {
+  let url = input.trim()
+  if (/^[^\s@/:]+@[^\s@/]+\.[a-z]{2,}$/i.test(url)) url = `mailto:${url}`
+  else if (/^(?:[a-z0-9-]+\.)+[a-z]{2,}(?:[/?#:]\S*)?$/i.test(url) && !/\.(?:md|markdown|txt|pdf|png|jpe?g|gif|svg|webp|docx?|html?)$/i.test(url)) url = `https://${url}`
+  return url.replace(/\s/g, '%20').replace(/\(/g, '%28').replace(/\)/g, '%29').replace(/</g, '%3C').replace(/>/g, '%3E')
+}
+
+/** Writes the link dialog's answer into the document. */
+export function applyLink(view: EditorView, target: LinkTarget, answer: { text: string; url: string } | 'remove'): void {
+  const { from, to } = target
+  let insert: string
+  if (answer === 'remove') insert = target.text
+  else {
+    // Text taken from the document may hold formatting; text typed in the dialog is literal.
+    const text = answer.text === target.text.trim() ? target.text : answer.text.replace(/[[\]\\]/g, '\\$&')
+    const url = answer.url === target.url && target.existing ? target.url : normalizeLinkUrl(answer.url)
+    insert = `[${text || answer.url}](${/\s/.test(url) ? `<${url}>` : url})`
+  }
+  view.dispatch({ changes: { from, to, insert }, selection: { anchor: from + insert.length }, scrollIntoView: true, userEvent: 'input.format' })
+  view.focus()
+}
+
 function baseName(p: string): string {
   return p.replace(/[\\/]+$/, '').split(/[\\/]/).pop() ?? p
 }
@@ -801,7 +865,7 @@ export async function insertLocalImages(view: EditorView): Promise<boolean> {
       const res = await api.saveImage({ docPath, fileName: baseName(p), sourcePath: p })
       parts.push(`![${baseName(p).replace(/\.[^.]+$/, '').replace(/[[\]]/g, '')}](${res.markdownPath})`)
     } catch (err) {
-      await api.showMessageBox({ type: 'error', message: `Could not insert ${baseName(p)}`, detail: String((err as Error)?.message ?? err) })
+      await api.showMessageBox({ type: 'error', message: t('Could not insert “{0}”', baseName(p)), detail: String((err as Error)?.message ?? err) })
     }
   }
   if (!parts.length) return false

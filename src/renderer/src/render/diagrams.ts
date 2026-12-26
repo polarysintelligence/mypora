@@ -1,10 +1,13 @@
+import { t } from '@shared/i18n'
+import type { RemoteConsent } from '@shared/types'
 import DOMPurify from 'dompurify'
 import { renderMath } from './math'
 
 export interface DiagramOptions {
   dark: boolean
   plantumlServer: string
-  enableRemote: boolean
+  /** Whether PlantUML diagrams may be sent to the server. */
+  remote: RemoteConsent
 }
 
 export interface DiagramResult {
@@ -12,7 +15,12 @@ export interface DiagramResult {
   error: string | null
   /** Hint for styling: invert light-only artwork in dark themes. */
   invertInDark?: boolean
+  /** Nothing was sent: the user has to allow this server first (or chose never to use it). */
+  blocked?: { consent: 'ask' | 'deny'; server: string }
 }
+
+/** Called when the user answers the permission request shown in place of a PlantUML diagram. */
+export const remotePermission: { grant: (scope: 'document' | 'always') => void } = { grant: () => undefined }
 
 const MAX_CACHE = 200
 const results = new Map<string, DiagramResult>()
@@ -48,7 +56,7 @@ export function canonicalDiagramLang(lang: string): string | null {
 }
 
 export function diagramKey(lang: string, code: string, opts: DiagramOptions): string {
-  const extra = lang === 'plantuml' ? opts.plantumlServer + (opts.enableRemote ? '1' : '0') : ''
+  const extra = lang === 'plantuml' ? opts.plantumlServer + opts.remote : ''
   return `${lang}\u0000${opts.dark ? 1 : 0}\u0000${extra}\u0000${code}`
 }
 
@@ -103,7 +111,7 @@ function errorMessage(err: unknown): string {
 }
 
 async function renderUncached(lang: string, code: string, opts: DiagramOptions): Promise<DiagramResult> {
-  if (!code.trim()) return { html: '', error: 'Empty diagram' }
+  if (!code.trim()) return { html: '', error: t('Empty diagram') }
   switch (lang) {
     case 'mermaid':
       return renderMermaid(code, opts.dark)
@@ -124,7 +132,7 @@ async function renderUncached(lang: string, code: string, opts: DiagramOptions):
       return { html: r.html, error: r.error }
     }
     default:
-      return { html: '', error: `Unsupported diagram language “${lang}”` }
+      return { html: '', error: t('Unsupported diagram language “{0}”', lang) }
   }
 }
 
@@ -225,7 +233,7 @@ async function renderGraphviz(code: string): Promise<DiagramResult> {
   const viz = await vizPromise
   const result = viz.render(code, { format: 'svg', engine: 'dot' })
   if (result.status !== 'success') {
-    const msg = result.errors.map((e) => e.message).join('\n') || 'Graphviz could not render this graph.'
+    const msg = result.errors.map((e) => e.message).join('\n') || t('Graphviz could not render this graph.')
     return { html: '', error: msg }
   }
   let svg = result.output.replace(/<\?xml[^>]*>\s*/, '').replace(/<!DOCTYPE[^>]*>\s*/, '')
@@ -262,13 +270,13 @@ interface FlowchartLib {
 // PlantUML (remote server)
 
 async function renderPlantUml(code: string, opts: DiagramOptions): Promise<DiagramResult> {
-  if (!opts.enableRemote) return { html: '', error: 'PlantUML needs a rendering server. Enable remote diagrams in Settings.' }
+  const server = (opts.plantumlServer || 'https://www.plantuml.com/plantuml').replace(/\/+$/, '')
+  if (!/^https?:\/\//i.test(server)) return { html: '', error: t('The PlantUML server must be an http(s) URL.') }
+  if (opts.remote !== 'allow') return { html: '', error: null, blocked: { consent: opts.remote, server: new URL(server).host } }
   const mod = (await import('plantuml-encoder')) as unknown as { default?: { encode(s: string): string }; encode?: (s: string) => string }
   const encode = mod.default?.encode ?? mod.encode!
   let source = code
   if (!/@start\w+/.test(source)) source = `@startuml\n${source}\n@enduml`
-  const server = (opts.plantumlServer || 'https://www.plantuml.com/plantuml').replace(/\/+$/, '')
-  if (!/^https?:\/\//i.test(server)) return { html: '', error: 'The PlantUML server must be an http(s) URL.' }
   const url = `${server}/svg/${encode(source)}`
   const safe = url.replace(/&/g, '&amp;').replace(/"/g, '&quot;')
   return { html: `<img class="mp-plantuml" src="${safe}" alt="PlantUML diagram" loading="lazy">`, error: null }
@@ -330,9 +338,9 @@ async function renderECharts(code: string, dark: boolean): Promise<DiagramResult
   try {
     option = parseRelaxedJson(code) as Record<string, unknown>
   } catch (err) {
-    return { html: '', error: `ECharts option must be JSON: ${errorMessage(err)}` }
+    return { html: '', error: t('ECharts option must be JSON: {0}', errorMessage(err)) }
   }
-  if (!option || typeof option !== 'object') return { html: '', error: 'ECharts option must be a JSON object.' }
+  if (!option || typeof option !== 'object') return { html: '', error: t('ECharts option must be a JSON object.') }
   const echarts = await import('echarts')
   const width = typeof option.width === 'number' ? option.width : 720
   const height = typeof option.height === 'number' ? option.height : 400

@@ -1,0 +1,535 @@
+[
+  {
+    "group": "app",
+    "name": "langium",
+    "version": "4.2.1",
+    "license": "MIT",
+    "url": "https://www.npmjs.com/package/langium",
+    "texts": [
+      "langium"
+    ],
+    "inside": "Mermaid"
+  },
+  {
+    "group": "app",
+    "name": "vscode-languageserver-protocol",
+    "version": "3.17.5",
+    "license": "MIT",
+    "url": "https://www.npmjs.com/package/vscode-languageserver-protocol",
+    "texts": [
+      "vscode-languageserver-protocol"
+    ],
+    "inside": "Mermaid"
+  },
+  {
+    "group": "app",
+    "name": "vscode-jsonrpc",
+    "version": "8.2.0",
+    "license": "MIT",
+    "url": "https://www.npmjs.com/package/vscode-jsonrpc",
+    "texts": [
+      "vscode-jsonrpc"
+    ],
+    "inside": "Mermaid"
+  },
+  {
+    "group": "app",
+    "name": "vscode-languageserver-types",
+    "version": "3.17.5",
+    "license": "MIT",
+    "url": "https://www.npmjs.com/package/vscode-languageserver-types",
+    "texts": [
+      "vscode-languageserver-types"
+    ],
+    "inside": "Mermaid"
+  },
+  {
+    "group": "app",
+    "name": "vscode-languageserver-textdocument",
+    "version": "1.0.12",
+    "license": "MIT",
+    "url": "https://www.npmjs.com/package/vscode-languageserver-textdocument",
+    "texts": [
+      "vscode-languageserver-textdocument"
+    ],
+    "inside": "Mermaid"
+  },
+  {
+    "group": "app",
+    "name": "vscode-uri",
+    "version": "3.1.0",
+    "license": "MIT",
+    "url": "https://www.npmjs.com/package/vscode-uri",
+    "texts": [
+      "vscode-uri"
+    ],
+    "inside": "Mermaid"
+  },
+  {
+    "group": "app",
+    "name": "path-browserify",
+    "version": "1.0.1",
+    "license": "MIT",
+    "url": "https://www.npmjs.com/package/path-browserify",
+    "texts": [
+      "path-browserify"
+    ],
+    "inside": "Mermaid"
+  },
+  {
+    "group": "app",
+    "name": "chevrotain-allstar",
+    "version": "0.3.1",
+    "license": "MIT",
+    "url": "https://www.npmjs.com/package/chevrotain-allstar",
+    "texts": [
+      "chevrotain-allstar"
+    ],
+    "inside": "Mermaid"
+  },
+  {
+    "group": "app",
+    "name": "@chevrotain/cst-dts-gen",
+    "version": "11.1.2",
+    "license": "Apache-2.0",
+    "url": "https://www.npmjs.com/package/@chevrotain/cst-dts-gen",
+    "texts": [
+      "chevrotain-cst-dts-gen"
+    ],
+    "inside": "Mermaid"
+  },
+  {
+    "group": "app",
+    "name": "js-yaml",
+    "version": "4.3.0",
+    "license": "MIT",
+    "url": "https://www.npmjs.com/package/js-yaml",
+    "texts": [
+      "js-yaml"
+    ],
+    "inside": "Mermaid"
+  },
+  {
+    "group": "app",
+    "name": "fastdom",
+    "version": "1.0.12",
+    "license": "MIT",
+    "url": "https://www.npmjs.com/package/fastdom",
+    "texts": [
+      "fastdom"
+    ],
+    "inside": "Mermaid"
+  },
+  {
+    "group": "app",
+    "name": "pako",
+    "version": "2.2.0",
+    "license": "(MIT AND Zlib)",
+    "url": "https://www.npmjs.com/package/pako",
+    "texts": [
+      "pako"
+    ],
+    "inside": "plantuml-encoder"
+  },
+  {
+    "group": "app",
+    "name": "heap",
+    "version": "0.2.7",
+    "license": "MIT",
+    "url": "https://www.npmjs.com/package/heap",
+    "texts": [
+      "heap"
+    ],
+    "inside": "Cytoscape.js"
+  },
+  {
+    "group": "app",
+    "name": "lodash",
+    "version": "4.18.1",
+    "license": "MIT",
+    "url": "https://www.npmjs.com/package/lodash",
+    "texts": [
+      "lodash"
+    ],
+    "inside": "Cytoscape.js"
+  },
+  {
+    "group": "app",
+    "name": "d3-flextree",
+    "version": "2.1.2",
+    "license": "WTFPL",
+    "url": "https://www.npmjs.com/package/d3-flextree",
+    "texts": [
+      "d3-flextree"
+    ],
+    "inside": "Markmap"
+  },
+  {
+    "group": "app",
+    "name": "@gera2ld/jsx-dom",
+    "version": "2.2.2",
+    "license": "ISC",
+    "url": "https://www.npmjs.com/package/@gera2ld/jsx-dom",
+    "texts": [
+      "gera2ld-jsx-dom"
+    ],
+    "inside": "Markmap"
+  },
+  {
+    "group": "app",
+    "name": "cheerio",
+    "version": "1.0.0",
+    "license": "MIT",
+    "url": "https://www.npmjs.com/package/cheerio",
+    "texts": [
+      "cheerio"
+    ],
+    "inside": "Markmap"
+  },
+  {
+    "group": "app",
+    "name": "cheerio-select",
+    "version": "2.1.0",
+    "license": "BSD-2-Clause",
+    "url": "https://www.npmjs.com/package/cheerio-select",
+    "texts": [
+      "cheerio-select"
+    ],
+    "inside": "Markmap"
+  },
+  {
+    "group": "app",
+    "name": "css-select",
+    "version": "5.2.2",
+    "license": "BSD-2-Clause",
+    "url": "https://www.npmjs.com/package/css-select",
+    "texts": [
+      "css-select"
+    ],
+    "inside": "Markmap"
+  },
+  {
+    "group": "app",
+    "name": "css-what",
+    "version": "6.2.2",
+    "license": "BSD-2-Clause",
+    "url": "https://www.npmjs.com/package/css-what",
+    "texts": [
+      "css-what"
+    ],
+    "inside": "Markmap"
+  },
+  {
+    "group": "app",
+    "name": "domelementtype",
+    "version": "2.3.0",
+    "license": "BSD-2-Clause",
+    "url": "https://www.npmjs.com/package/domelementtype",
+    "texts": [
+      "domelementtype"
+    ],
+    "inside": "Markmap"
+  },
+  {
+    "group": "app",
+    "name": "domhandler",
+    "version": "5.0.3",
+    "license": "BSD-2-Clause",
+    "url": "https://www.npmjs.com/package/domhandler",
+    "texts": [
+      "domhandler"
+    ],
+    "inside": "Markmap"
+  },
+  {
+    "group": "app",
+    "name": "domutils",
+    "version": "3.2.2",
+    "license": "BSD-2-Clause",
+    "url": "https://www.npmjs.com/package/domutils",
+    "texts": [
+      "domutils"
+    ],
+    "inside": "Markmap"
+  },
+  {
+    "group": "app",
+    "name": "dom-serializer",
+    "version": "2.0.0",
+    "license": "MIT",
+    "url": "https://www.npmjs.com/package/dom-serializer",
+    "texts": [
+      "dom-serializer"
+    ],
+    "inside": "Markmap"
+  },
+  {
+    "group": "app",
+    "name": "nth-check",
+    "version": "2.1.1",
+    "license": "BSD-2-Clause",
+    "url": "https://www.npmjs.com/package/nth-check",
+    "texts": [
+      "nth-check"
+    ],
+    "inside": "Markmap"
+  },
+  {
+    "group": "app",
+    "name": "parse5",
+    "version": "7.3.0",
+    "license": "MIT",
+    "url": "https://www.npmjs.com/package/parse5",
+    "texts": [
+      "parse5"
+    ],
+    "inside": "Markmap"
+  },
+  {
+    "group": "app",
+    "name": "parse5-htmlparser2-tree-adapter",
+    "version": "7.1.0",
+    "license": "MIT",
+    "url": "https://www.npmjs.com/package/parse5-htmlparser2-tree-adapter",
+    "texts": [
+      "parse5-htmlparser2-tree-adapter"
+    ],
+    "inside": "Markmap"
+  },
+  {
+    "group": "app",
+    "name": "htmlparser2",
+    "version": "9.1.0",
+    "license": "MIT",
+    "url": "https://www.npmjs.com/package/htmlparser2",
+    "texts": [
+      "htmlparser2"
+    ],
+    "inside": "Markmap"
+  },
+  {
+    "group": "app",
+    "name": "boolbase",
+    "version": "1.0.0",
+    "license": "ISC",
+    "url": "https://www.npmjs.com/package/boolbase",
+    "texts": [
+      "boolbase"
+    ],
+    "inside": "Markmap"
+  },
+  {
+    "group": "app",
+    "name": "eve-raphael",
+    "version": "0.5.0",
+    "license": "Apache-2.0",
+    "url": "https://www.npmjs.com/package/eve-raphael",
+    "texts": [
+      "eve-raphael"
+    ],
+    "inside": "Raphaël"
+  },
+  {
+    "group": "app",
+    "name": "Thenable (Promises/A+)",
+    "version": "1.1.1",
+    "license": "MIT",
+    "url": "https://github.com/rse/thenable",
+    "texts": [
+      "thenable"
+    ],
+    "inside": "Cytoscape.js"
+  },
+  {
+    "group": "app",
+    "name": "Bezier curve function generator",
+    "version": "",
+    "license": "MIT",
+    "url": "https://github.com/gre/bezier-easing",
+    "texts": [
+      "bezier"
+    ],
+    "inside": "Cytoscape.js"
+  },
+  {
+    "group": "app",
+    "name": "jQuery (events)",
+    "version": "",
+    "license": "MIT",
+    "url": "https://jquery.org/license/",
+    "texts": [
+      "jquery"
+    ],
+    "inside": "Cytoscape.js"
+  },
+  {
+    "group": "app",
+    "name": "sprintf() for JavaScript",
+    "version": "0.4",
+    "license": "BSD-3-Clause",
+    "url": "https://github.com/alexei/sprintf.js",
+    "texts": [
+      "sprintf"
+    ],
+    "inside": "abcjs"
+  },
+  {
+    "group": "app",
+    "name": "@viz-js/viz",
+    "version": "3.30.0",
+    "license": "MIT",
+    "url": "https://github.com/mdaines/viz-js",
+    "texts": [
+      "viz-js"
+    ]
+  },
+  {
+    "group": "app",
+    "name": "Graphviz",
+    "version": "16.0.0",
+    "license": "EPL-2.0 (parts CPL-1.0)",
+    "url": "https://graphviz.org",
+    "texts": [
+      "graphviz-epl-2.0",
+      "graphviz-cpl-1.0",
+      "graphviz-notices"
+    ],
+    "inside": "@viz-js/viz",
+    "source": "https://gitlab.com/api/v4/projects/4207231/packages/generic/graphviz-releases/16.0.0/graphviz-16.0.0.tar.gz",
+    "note": "Unmodified, compiled to WebAssembly. The complete source code is available at the address above."
+  },
+  {
+    "group": "app",
+    "name": "Expat",
+    "version": "2.8.4",
+    "license": "MIT",
+    "url": "https://libexpat.github.io",
+    "texts": [
+      "expat"
+    ],
+    "inside": "@viz-js/viz"
+  },
+  {
+    "group": "app",
+    "name": "Emscripten runtime",
+    "version": "5.0.7",
+    "license": "MIT or NCSA",
+    "url": "https://emscripten.org",
+    "texts": [
+      "emscripten"
+    ],
+    "inside": "@viz-js/viz"
+  },
+  {
+    "group": "app",
+    "name": "musl libc",
+    "version": "",
+    "license": "MIT",
+    "url": "https://musl.libc.org",
+    "texts": [
+      "musl"
+    ],
+    "inside": "@viz-js/viz"
+  },
+  {
+    "group": "fonts",
+    "name": "KaTeX fonts",
+    "version": "",
+    "license": "OFL-1.1",
+    "url": "https://github.com/KaTeX/katex-fonts",
+    "texts": [
+      "katex-fonts"
+    ],
+    "inside": "KaTeX"
+  },
+  {
+    "group": "runtime",
+    "name": "Squirrel.Mac",
+    "version": "",
+    "license": "MIT",
+    "url": "https://github.com/Squirrel/Squirrel.Mac",
+    "texts": [
+      "squirrel-mac"
+    ],
+    "inside": "Electron (macOS)"
+  },
+  {
+    "group": "runtime",
+    "name": "Mantle",
+    "version": "",
+    "license": "MIT",
+    "url": "https://github.com/Mantle/Mantle",
+    "texts": [
+      "mantle"
+    ],
+    "inside": "Electron (macOS)"
+  },
+  {
+    "group": "runtime",
+    "name": "ReactiveObjC",
+    "version": "",
+    "license": "MIT",
+    "url": "https://github.com/ReactiveCocoa/ReactiveObjC",
+    "texts": [
+      "reactiveobjc"
+    ],
+    "inside": "Electron (macOS)"
+  },
+  {
+    "group": "installer",
+    "name": "NSIS",
+    "version": "3.0.4.1",
+    "license": "Zlib, bzip2-1.0.6 and CPL-1.0",
+    "url": "https://nsis.sourceforge.io",
+    "texts": [
+      "nsis"
+    ]
+  },
+  {
+    "group": "installer",
+    "name": "StdUtils plug-in",
+    "version": "1.14",
+    "license": "LGPL-2.1-or-later",
+    "url": "https://github.com/lordmulder/stdutils",
+    "texts": [
+      "stdutils-clarification",
+      "lgpl-2.1",
+      "stdutils-rhash",
+      "stdutils-blake2"
+    ],
+    "source": "https://github.com/lordmulder/stdutils/tree/1.14"
+  },
+  {
+    "group": "installer",
+    "name": "Nsis7z plug-in (7-Zip)",
+    "version": "19.00",
+    "license": "LGPL-2.1-or-later (parts with the unRAR restriction)",
+    "url": "https://nsis.sourceforge.io/Nsis7z_plug-in",
+    "texts": [
+      "7-zip",
+      "nsis7z",
+      "lgpl-2.1"
+    ],
+    "source": "https://nsis.sourceforge.io/mediawiki/images/6/69/Nsis7z_19.00.7z"
+  },
+  {
+    "group": "installer",
+    "name": "UAC plug-in",
+    "version": "0.2.4c",
+    "license": "Zlib",
+    "url": "https://nsis.sourceforge.io/UAC_plug-in",
+    "texts": [
+      "uac"
+    ]
+  },
+  {
+    "group": "installer",
+    "name": "WinShell plug-in",
+    "version": "20121005",
+    "license": "Freeware",
+    "url": "https://nsis.sourceforge.io/WinShell_plug-in",
+    "texts": [
+      "winshell"
+    ]
+  }
+]

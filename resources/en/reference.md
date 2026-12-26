@@ -330,7 +330,7 @@ C C G G | A A G2 | F F E E | D D C2 |
 
 ### PlantUML
 
-PlantUML diagrams are rendered by a PlantUML server (configurable in Settings, and can be turned off):
+PlantUML diagrams are drawn by an external server, so Mypora asks for permission before sending anything. You can allow it always, turn it off or use your own server in *Settings → Diagrams*:
 
 ```plantuml
 Alice -> Bob: Hello
